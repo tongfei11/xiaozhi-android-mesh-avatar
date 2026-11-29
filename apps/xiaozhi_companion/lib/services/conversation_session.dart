@@ -1,0 +1,358 @@
+import 'dart:async';
+import 'dart:collection';
+import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:permission_handler/permission_handler.dart';
+import '../models/profile.dart';
+import 'audio_codec.dart';
+import 'turn_gate.dart';
+import 'xiaozhi_websocket_manager.dart';
+
+class ChatLine {
+  const ChatLine(this.role, this.text);
+  final String role, text;
+}
+
+class ConversationSession extends ChangeNotifier {
+  ConversationSession({
+    AudioCodec? codec,
+    Future<bool> Function()? requestMicrophone,
+  }) : _codec = codec ?? OpusAudioCodec(),
+       _requestMicrophone =
+           requestMicrophone ??
+           (() async => (await Permission.microphone.request()).isGranted);
+  final AudioCodec _codec;
+  final Future<bool> Function() _requestMicrophone;
+  bool _audioReady = false;
+  static const _native = MethodChannel('xiaozhi/audio');
+  static const _events = EventChannel('xiaozhi/audio-events');
+  XiaozhiWebSocketManager? _socket;
+  StreamSubscription<dynamic>? _audio;
+  final _gate = TurnGate();
+  final _preRoll = Queue<Uint8List>();
+  final _pcm = <int>[];
+  final messages = <ChatLine>[];
+  bool connected = false, connecting = false, micEnabled = false, aec = false;
+  bool playing = false,
+      _receiving = false,
+      _acceptAudio = false,
+      _closed = false;
+  double voiceLevel = 0;
+  int _owner = 0, _generation = 0;
+  String? error;
+  String? warning;
+  String emotion = 'neutral';
+  void reportError(String message) {
+    error = message;
+    if (!_closed) notifyListeners();
+  }
+
+  String get status =>
+      connecting
+          ? '正在连接'
+          : !connected
+          ? '连接已断开'
+          : _gate.active
+          ? '正在聆听'
+          : playing || _receiving
+          ? '正在说话'
+          : micEnabled
+          ? '可以说话了'
+          : '麦克风已关闭';
+  Future<void> connect(AgentProfile profile, String token) async {
+    final owner = ++_owner;
+    await _release();
+    if (owner != _owner || _closed) return;
+    connecting = true;
+    error = null;
+    warning = null;
+    messages.clear();
+    notifyListeners();
+    final socket = XiaozhiWebSocketManager(
+      deviceId: profile.deviceId,
+      clientId: profile.clientId,
+    );
+    _socket = socket;
+    socket.addListener((e) {
+      if (owner == _owner && !_closed) _handle(e);
+    });
+    try {
+      await socket.connect(profile.url, token);
+      if (owner != _owner || _closed) {
+        await socket.disconnect();
+        return;
+      }
+      connected = true;
+      connecting = false;
+      try {
+        await _codec.configure(socket.sampleRate);
+        if (owner != _owner || _closed) return;
+        _audio = _events.receiveBroadcastStream().listen(
+          _audioEvent,
+          onError: (_) {
+            error = '音频设备不可用，可继续文字对话';
+            notifyListeners();
+          },
+        );
+        await _native.invokeMethod<void>('configure', {
+          'sampleRate': socket.sampleRate,
+        });
+        await _flush();
+        if (owner != _owner || _closed) return;
+        _audioReady = true;
+        notifyListeners();
+        await setMic(true);
+      } catch (_) {
+        if (owner == _owner && !_closed) {
+          _audioReady = false;
+          error = '音频设备初始化失败，可继续文字对话或点重试';
+          notifyListeners();
+        }
+      }
+    } catch (_) {
+      if (owner != _owner || _closed) return;
+      await _release();
+      connecting = false;
+      error = '连接失败，请检查网络、地址和认证后重试';
+      notifyListeners();
+    }
+  }
+
+  void _append(String role, String text) {
+    if (text.trim().isEmpty) return;
+    messages.add(ChatLine(role, text));
+    if (messages.length > 100) messages.removeAt(0);
+    notifyListeners();
+  }
+
+  void _handle(XiaozhiEvent event) {
+    if (event.type == XiaozhiEventType.binaryMessage) {
+      if (!_acceptAudio || !_audioReady) return;
+      try {
+        final pcm = _codec.decode(event.data as Uint8List);
+        final bytes = ByteData(pcm.length * 2);
+        for (var i = 0; i < pcm.length; i++) {
+          bytes.setInt16(i * 2, pcm[i], Endian.little);
+        }
+        _native
+            .invokeMethod<void>('play', {
+              'pcm': bytes.buffer.asUint8List(),
+              'generation': _generation,
+            })
+            .catchError((Object _) {
+              error = '音频播放失败，请重试';
+              unawaited(interrupt());
+              notifyListeners();
+            });
+      } catch (_) {
+        error = '收到无法解码的语音';
+        notifyListeners();
+      }
+    } else if (event.type == XiaozhiEventType.message) {
+      final j = event.data as Map<String, dynamic>;
+      switch (j['type']) {
+        case 'stt':
+          _append('user', j['text'] as String? ?? '');
+        case 'tts':
+          if (j['state'] == 'start') {
+            _receiving = true;
+            _acceptAudio = true;
+          }
+          if (j['state'] == 'sentence_start') {
+            _append('assistant', j['text'] as String? ?? '');
+          }
+          if (j['state'] == 'stop') {
+            _receiving = false;
+          }
+          notifyListeners();
+        case 'llm':
+          emotion = j['emotion'] as String? ?? 'neutral';
+          notifyListeners();
+        case 'error':
+          error = '服务端请求失败，请重试';
+          notifyListeners();
+      }
+    } else if (event.type == XiaozhiEventType.disconnected ||
+        event.type == XiaozhiEventType.error) {
+      connected = false;
+      connecting = false;
+      error = '连接中断，请点重试';
+      unawaited(setMic(false));
+      unawaited(_flush());
+      notifyListeners();
+    }
+  }
+
+  void _audioEvent(dynamic raw) {
+    if (_closed) return;
+    final j = raw as Map;
+    if (j['type'] == 'playback') {
+      if (j['generation'] != null && j['generation'] != _generation) return;
+      playing = j['playing'] == true;
+      voiceLevel =
+          playing ? ((j['level'] as num).toDouble() * 5).clamp(0, 1) : 0;
+      notifyListeners();
+    } else if (j['type'] == 'capture' && connected && micEnabled) {
+      if (j['generation'] != null && j['generation'] != _generation) return;
+      final bytes = j['pcm'] as Uint8List;
+      _preRoll.addLast(bytes);
+      while (_preRoll.length > 14) {
+        _preRoll.removeFirst();
+      }
+      final action = _gate.push(
+        speech: j['speech'] == true,
+        rms: (j['rms'] as num).toDouble(),
+        playback: playing || _receiving,
+        aec: aec,
+      );
+      try {
+        if (action == TurnAction.start) {
+          if (playing || _receiving) unawaited(interrupt());
+          _socket!.sendMessage({
+            'type': 'listen',
+            'state': 'start',
+            'mode': 'manual',
+          });
+          for (final frame in _preRoll) {
+            _sendPcm(frame);
+          }
+          _preRoll.clear();
+          notifyListeners();
+        } else if (action == TurnAction.audio) {
+          _sendPcm(bytes);
+        } else if (action == TurnAction.stop) {
+          _finishInput();
+          notifyListeners();
+        }
+      } catch (_) {
+        error = '语音发送失败，请重新连接';
+        notifyListeners();
+      }
+    } else if (j['type'] == 'interruption' || j['type'] == 'error') {
+      unawaited(setMic(false));
+      unawaited(_flush());
+      warning =
+          j['type'] == 'interruption'
+              ? '通话或其他应用占用了音频，请重新开启麦克风'
+              : '麦克风不可用，请重新开启';
+      notifyListeners();
+    }
+  }
+
+  void _sendPcm(Uint8List bytes) {
+    final data = ByteData.sublistView(bytes);
+    for (var i = 0; i + 1 < bytes.length; i += 2) {
+      _pcm.add(data.getInt16(i, Endian.little));
+    }
+    while (_pcm.length >= 960 && connected) {
+      final frame = Int16List.fromList(_pcm.sublist(0, 960));
+      _pcm.removeRange(0, 960);
+      _socket!.sendBinaryMessage(_codec.encode(frame));
+    }
+  }
+
+  void _finishInput() {
+    if (_pcm.isNotEmpty && connected) {
+      _sendPcm(Uint8List((960 - _pcm.length) * 2));
+    }
+    _pcm.clear();
+    _preRoll.clear();
+    if (connected) _socket!.sendMessage({'type': 'listen', 'state': 'stop'});
+  }
+
+  Future<void> setMic(bool enabled) async {
+    final owner = _owner;
+    if (enabled && (!connected || _closed || !_audioReady)) return;
+    if (!enabled) {
+      if (_gate.active && connected) _finishInput();
+      micEnabled = false;
+      _gate.reset();
+      _preRoll.clear();
+      _pcm.clear();
+      try {
+        await _native.invokeMethod<void>('stop');
+      } catch (_) {}
+    } else {
+      final granted = await _requestMicrophone();
+      if (owner != _owner || _closed || !connected) return;
+      if (!granted) {
+        warning = '未获得麦克风权限，可使用键盘对话';
+        micEnabled = false;
+      } else {
+        try {
+          final capabilities = await _native.invokeMapMethod<String, dynamic>(
+            'start',
+          );
+          if (owner != _owner || _closed || !connected) return;
+          aec = capabilities?['aec'] == true;
+          micEnabled = true;
+          warning = aec ? null : '此设备未提供回声消除；播放时暂停自动打断，可点击手动打断';
+        } catch (_) {
+          micEnabled = false;
+          warning = '麦克风启动失败，可使用键盘对话';
+        }
+      }
+    }
+    if (!_closed) notifyListeners();
+  }
+
+  Future<void> _flush() async {
+    final generation = ++_generation;
+    voiceLevel = 0;
+    playing = false;
+    _receiving = false;
+    _acceptAudio = false;
+    try {
+      await _native.invokeMethod<void>('flush', {'generation': generation});
+    } catch (_) {}
+  }
+
+  Future<void> interrupt() async {
+    if (connected) {
+      _socket!.sendMessage({'type': 'abort', 'reason': 'wake_word_detected'});
+    }
+    await _flush();
+    if (!_closed) notifyListeners();
+  }
+
+  Future<void> sendText(String text) async {
+    if (!connected) throw StateError('尚未连接');
+    if (playing || _receiving) await interrupt();
+    _append('user', text);
+    _socket!.sendTextRequest(text);
+  }
+
+  Future<void> _release() async {
+    connected = false;
+    _audioReady = false;
+    micEnabled = false;
+    _gate.reset();
+    _preRoll.clear();
+    _pcm.clear();
+    await _audio?.cancel();
+    _audio = null;
+    await _socket?.disconnect();
+    _socket = null;
+    await _flush();
+    try {
+      await _native.invokeMethod<void>('release');
+    } catch (_) {}
+    _codec.close();
+  }
+
+  Future<void> suspend() async {
+    ++_owner;
+    connecting = false;
+    await _release();
+    if (!_closed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _closed = true;
+    ++_owner;
+    unawaited(_release());
+    super.dispose();
+  }
+}

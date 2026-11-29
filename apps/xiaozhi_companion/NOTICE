@@ -1,0 +1,23 @@
+小智伴侣
+
+WebSocket transport and the Opus audio integration are adapted from:
+TOM88812/xiaozhi-android-client
+https://github.com/TOM88812/xiaozhi-android-client
+Baseline: 30a0c80446a3a88772945244739c0e69b79c647c
+Apache License 2.0; see LICENSE. Modified transport awaits peer hello,
+removes secret logging, supports cancellation and uses app-owned sessions.
+
+Offline avatar runtime:
+shinshin86/mesh-avatar-studio, packages/runtime, mesh-avatar 0.9.0
+Baseline: fb823c0
+https://github.com/shinshin86/mesh-avatar-studio
+MIT License; full notice at assets/viewer/mesh-avatar-LICENSE.txt.
+No upstream sample character artwork is included.
+
+Voice classification:
+gkonovalov/android-vad, WebRTC module 2.0.10 (Gradle dependency)
+https://github.com/gkonovalov/android-vad
+
+Flutter package license notices remain available through Flutter's license
+registry. User imported avatars and private local seed artwork are separate
+from the source code and are not committed to this repository.

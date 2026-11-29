@@ -1,0 +1,195 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:xiaozhi_companion/models/profile.dart';
+import 'package:xiaozhi_companion/services/audio_codec.dart';
+import 'package:xiaozhi_companion/services/conversation_session.dart';
+
+class FakeCodec implements AudioCodec {
+  final frames = <Int16List>[];
+  @override
+  Future<void> configure(int rate) async {}
+  @override
+  Uint8List encode(Int16List pcm) {
+    frames.add(pcm);
+    return Uint8List.fromList([1, 2]);
+  }
+
+  @override
+  Int16List decode(Uint8List packet) =>
+      Int16List.fromList(List.filled(960, 1000));
+  @override
+  void close() {}
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  final nativeCalls = <MethodCall>[];
+  late HttpServer server;
+  WebSocket? peer;
+  final messages = <Map<String, dynamic>>[];
+  Future<void> settle() =>
+      Future<void>.delayed(const Duration(milliseconds: 30));
+  Future<void> audio(Map<String, dynamic> value) async {
+    await messenger.handlePlatformMessage(
+      'xiaozhi/audio-events',
+      const StandardMethodCodec().encodeSuccessEnvelope(value),
+      (_) {},
+    );
+    await Future<void>.delayed(Duration.zero);
+  }
+
+  setUp(() async {
+    nativeCalls.clear();
+    messages.clear();
+    peer = null;
+    messenger.setMockMethodCallHandler(const MethodChannel('xiaozhi/audio'), (
+      call,
+    ) async {
+      nativeCalls.add(call);
+      return call.method == 'start'
+          ? {'aec': true, 'noiseSuppression': true}
+          : null;
+    });
+    messenger.setMockMethodCallHandler(
+      const MethodChannel('xiaozhi/audio-events'),
+      (_) async => null,
+    );
+    server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((r) async {
+      final socket = await WebSocketTransformer.upgrade(r);
+      peer = socket;
+      socket.listen((v) {
+        if (v is! String) return;
+        final j = jsonDecode(v) as Map<String, dynamic>;
+        messages.add(j);
+        if (j['type'] == 'hello') {
+          socket.add(
+            jsonEncode({
+              'type': 'hello',
+              'audio_params': {
+                'format': 'opus',
+                'sample_rate': 16000,
+                'channels': 1,
+              },
+            }),
+          );
+        }
+      });
+    });
+  });
+  tearDown(() async {
+    await peer?.close();
+    await server.close(force: true);
+  });
+  AgentProfile profile() => AgentProfile.fresh().copyWith(
+    url: 'ws://127.0.0.1:${server.port}/xiaozhi/v1/',
+  );
+
+  test(
+    'barge-in flushes actual audio, sends abort and listen/start, drops late audio and stale mouth levels',
+    () async {
+      final codec = FakeCodec();
+      final session = ConversationSession(
+        codec: codec,
+        requestMicrophone: () async => true,
+      );
+      addTearDown(session.dispose);
+      await session.connect(profile(), '');
+      expect(session.connected && session.micEnabled, true);
+      peer!.add(jsonEncode({'type': 'tts', 'state': 'start'}));
+      peer!.add([1, 2]);
+      await settle();
+      final play = nativeCalls.lastWhere((c) => c.method == 'play');
+      final oldGeneration = play.arguments['generation'] as int;
+      await audio({
+        'type': 'playback',
+        'playing': true,
+        'level': .1,
+        'generation': oldGeneration,
+      });
+      expect(session.voiceLevel, .5);
+      for (var i = 0; i < 13; i++) {
+        await audio({
+          'type': 'capture',
+          'pcm': Uint8List(640),
+          'speech': true,
+          'rms': .04,
+        });
+      }
+      await settle();
+      final abort = messages.indexWhere((m) => m['type'] == 'abort');
+      final listen = messages.indexWhere(
+        (m) => m['type'] == 'listen' && m['state'] == 'start',
+      );
+      expect(abort, greaterThan(0));
+      expect(listen, greaterThan(abort));
+      expect(codec.frames, isNotEmpty);
+      expect(codec.frames.every((f) => f.length == 960), true);
+      final plays = nativeCalls.where((c) => c.method == 'play').length;
+      peer!.add([3, 4]);
+      await settle();
+      expect(nativeCalls.where((c) => c.method == 'play').length, plays);
+      await audio({
+        'type': 'playback',
+        'playing': true,
+        'level': .9,
+        'generation': oldGeneration,
+      });
+      expect(session.voiceLevel, 0);
+      expect(session.playing, false);
+      await session.suspend();
+      expect(session.connected, false);
+      expect(session.micEnabled, false);
+    },
+  );
+  test(
+    'a permission result arriving after suspension cannot restart capture',
+    () async {
+      final permission = Completer<bool>();
+      final session = ConversationSession(
+        codec: FakeCodec(),
+        requestMicrophone: () => permission.future,
+      );
+      addTearDown(session.dispose);
+      final connecting = session.connect(profile(), '');
+      while (!session.connected) {
+        await settle();
+      }
+      await session.suspend();
+      permission.complete(true);
+      await connecting;
+      expect(session.connected, false);
+      expect(session.micEnabled, false);
+      expect(nativeCalls.where((c) => c.method == 'start'), isEmpty);
+    },
+  );
+  test(
+    'failed audio initialization preserves the connected text conversation',
+    () async {
+      messenger.setMockMethodCallHandler(const MethodChannel('xiaozhi/audio'), (
+        call,
+      ) async {
+        if (call.method == 'configure') throw PlatformException(code: 'busy');
+        return null;
+      });
+      final session = ConversationSession(
+        codec: FakeCodec(),
+        requestMicrophone: () async => true,
+      );
+      addTearDown(session.dispose);
+      await session.connect(profile(), '');
+      expect(session.connected, true);
+      expect(session.micEnabled, false);
+      await session.sendText('你好');
+      await settle();
+      expect(messages.last['text'], '你好');
+      await session.suspend();
+    },
+  );
+}

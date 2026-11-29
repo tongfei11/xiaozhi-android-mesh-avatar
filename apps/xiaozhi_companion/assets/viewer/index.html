@@ -1,0 +1,29 @@
+<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><meta charset="utf-8">
+<style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}canvas{width:100%;height:100%;display:block;-webkit-tap-highlight-color:transparent}</style></head>
+<body><canvas id="avatar"></canvas><script type="module">
+import {loadMeshAvatar} from './mesh-avatar.js';
+let avatar, serial=0;
+const notify=(type,message='')=>window.AvatarHost?.postMessage(JSON.stringify({type,message}));
+window.companion={
+ async load(id){
+   const current=++serial;
+   avatar?.destroy();avatar=null;
+   try{
+     const next=await loadMeshAvatar(document.querySelector('canvas'),`/avatar/${encodeURIComponent(id)}.mavatar`,{padTop:.035,padSide:.08});
+     if(current!==serial){next.destroy();return;}
+     avatar=next;avatar.setAutoIdle(true);avatar.setAutoMotion(true);notify('loaded');
+   }catch(error){notify('error',String(error?.message||error));}
+ },
+ voice(level,speaking,emotion){
+   if(!avatar)return;
+   avatar.setVoiceLevel(Math.max(0,Math.min(1,level)));avatar.setSpeaking(Boolean(speaking));
+   const allowed=['neutral','happy','sad','angry','surprised','surprise','relaxed'];
+   avatar.setEmotion(allowed.includes(emotion)?emotion:'neutral',{playMotion:false});
+ },
+ suspend(){avatar?.setVoiceLevel(0);avatar?.setSpeaking(false);},
+ destroy(){serial++;avatar?.destroy();avatar=null;}
+};
+document.addEventListener('pointerup',()=>notify('tap'));
+window.addEventListener('error',()=>notify('error','形象渲染异常'));
+notify('ready');
+</script></body></html>
