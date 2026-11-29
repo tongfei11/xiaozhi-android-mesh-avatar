@@ -1,6 +1,6 @@
 {
   "name": "xiaozhi-avatar-interaction-prototype",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "private": true,
   "scripts": {
     "test": "node scripts/check-prototype.cjs",
