@@ -1,0 +1,12 @@
+{
+  "name": "xiaozhi-avatar-interaction-prototype",
+  "version": "0.0.1",
+  "private": true,
+  "scripts": {
+    "test": "node scripts/check-prototype.cjs",
+    "build:preview": "python3 scripts/build-preview.py"
+  },
+  "devDependencies": {
+    "playwright": "1.65.1"
+  }
+}

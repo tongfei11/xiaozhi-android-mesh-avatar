@@ -1,0 +1,12 @@
+/* Shared document-level CSS baseline for all prototypes. */
+* { box-sizing: border-box; }
+html, body { min-height: 100%; }
+body {
+  margin: 0;
+  color: var(--ui-text);
+  background: var(--ui-bg-page);
+  font: var(--ui-font-size-body)/var(--ui-line-height-body) var(--ui-font);
+}
+button, input, select, textarea { font: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; }

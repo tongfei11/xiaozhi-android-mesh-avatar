@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>小智 · 面对面 / 0001</title><style>/* Admin desktop prototype cross-component base tokens. */
+:root {
+  --ui-primary: #1677ff;
+  --ui-bg-page: #f3f4f7;
+  --ui-bg: #ffffff;
+  --ui-bg-soft: #fafafa;
+  --ui-text: rgba(0, 0, 0, 0.88);
+  --ui-text-secondary: rgba(0, 0, 0, 0.65);
+  --ui-text-tertiary: rgba(0, 0, 0, 0.45);
+  --ui-text-disabled: rgba(0, 0, 0, 0.25);
+  --ui-border: #d9d9d9;
+  --ui-border-soft: #f0f0f0;
+  --ui-border-subtle: rgba(0, 0, 0, 0.06);
+  --ui-text-on-primary: #ffffff;
+  --ui-success: #52c41a;
+  --ui-warning: #faad14;
+  --ui-error: #ff4d4f;
+  --ui-info: var(--ui-primary);
+  --ui-success-bg: #f6ffed;
+  --ui-warning-bg: #fffbe6;
+  --ui-error-bg: #fff2f0;
+  --ui-info-bg: #e6f4ff;
+
+  --ui-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, "Noto Sans", sans-serif, "Apple Color Emoji",
+    "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --ui-font-size-caption: 12px;
+  --ui-font-size-body: 14px;
+  --ui-line-height-caption: 12px;
+  --ui-line-height-body: 22px;
+  --ui-font-weight-regular: 400;
+  --ui-font-weight-semibold: 600;
+
+  --ui-space-1: 4px;
+  --ui-space-2: 8px;
+  --ui-space-3: 12px;
+  --ui-space-4: 16px;
+  --ui-space-6: 24px;
+
+  --ui-control-height: 32px;
+  --ui-control-padding-inline: 11px;
+  --ui-radius-control: 6px;
+  --ui-radius-container: 8px;
+}
+</style><style>/* Shared document-level CSS baseline for all prototypes. */
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  color: var(--ui-text);
+  background: var(--ui-bg-page);
+  font: var(--ui-font-size-body)/var(--ui-line-height-body) var(--ui-font);
+}
+button, input, select, textarea { font: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+</style><style>/* ponytail: Warm mint styling, original avatar art and four-second hiding are design proposals, not measured product visuals. */
+:root{--ink:#253d38;--sub:#70827b;--mint:#326d59;--mint-soft:#e8eee6;--paper:#f9faf5;--line:#dfe6dc;--cream:#fffdf5;--ui-primary:var(--mint);--ui-text:var(--ink);--ui-text-secondary:var(--sub);--ui-radius-control:12px;--ui-control-height:44px;--ui-radius-container:20px;--ui-bg:var(--paper);--ui-border:var(--line);--ui-bg-soft:var(--mint-soft);--ui-text-on-primary:#fff;--radius:20px;--font-sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+*{box-sizing:border-box}html,body{margin:0;min-height:0;background:transparent;color:var(--foreground,var(--ink));font:14px/1.5 var(--font-sans)}button,input,textarea{font:inherit}button{cursor:pointer;-webkit-tap-highlight-color:transparent}button:focus-visible,[role=button]:focus-visible{outline:3px solid #83aa96;outline-offset:3px}button{color:inherit}button:disabled{opacity:.4;cursor:default}button svg{width:23px;height:23px;display:block}small{font-size:11px}h1,h2,h3,p{margin:0}button{border:0}button:hover{filter:brightness(.97)}[hidden]{display:none!important}
+.studio{max-width:1000px;margin:0 auto;padding:14px 0 4px}.studio-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:26px}.eyebrow{font:10px/1.5 var(--font-sans);letter-spacing:2px;color:var(--muted-foreground,var(--sub));margin-bottom:12px}.eyebrow span{margin-left:12px;letter-spacing:1px}h1{font-size:32px;font-weight:600;letter-spacing:-1.5px;line-height:1.2}.title-dot{color:#79a28c}.studio-head p{font-size:12px;color:var(--muted-foreground,var(--sub));margin-top:10px}.study-badge{font-size:11px;color:var(--muted-foreground,var(--sub));border:1px solid var(--border,var(--line));border-radius:30px;padding:5px 10px;white-space:nowrap}.preview-tools{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;gap:8px}.ratios{display:flex;gap:3px;padding:4px;background:var(--secondary,#edf0e9);border-radius:12px}.ratios button{background:transparent;border-radius:9px;padding:8px 12px;font-size:12px;color:var(--muted-foreground,var(--sub));white-space:nowrap}.ratios button small{margin-left:5px;opacity:.65}.ratios button[aria-pressed=true]{background:var(--card,#fff);color:var(--foreground,var(--ink));box-shadow:0 2px 7px #00000009}.first-use{font-size:11px;background:transparent;color:var(--muted-foreground,var(--sub));padding:8px 0}.device-wrap{display:flex;justify-content:center}.device{position:relative;width:min(100%,370px);aspect-ratio:9/16;border-radius:32px;overflow:hidden;isolation:isolate;background:var(--paper);color:var(--ink);box-shadow:0 18px 50px #153e2510,0 0 0 1px #ffffff90;container-type:size;transition:width .35s,aspect-ratio .35s}.device.square{width:min(100%,570px);aspect-ratio:1}.device.tablet{width:min(100%,680px);aspect-ratio:4/3;border-radius:24px}.world{position:absolute;inset:0;background:radial-gradient(ellipse at 45% 30%,#fafbf0 0%,#e6eddf 55%,#cdded0 100%);overflow:hidden;touch-action:manipulation}.world.amber{background:radial-gradient(ellipse at 45% 30%,#fff8e9,#eee3cb 65%,#e4d5b7)}.world.lilac{background:radial-gradient(ellipse at 45% 30%,#f9f7fd,#e7e4f1 65%,#cfcede)}.halo{position:absolute;width:110%;aspect-ratio:1;top:6%;left:-5%;border-radius:50%;background:radial-gradient(circle,#ffffff95 0%,#ffffff50 35%,transparent 70%)}.orbit{position:absolute;border:1px solid #ffffff60;border-radius:50%;width:110%;aspect-ratio:1;left:-5%;top:13%}.orbit-b{width:150%;left:-25%;top:1%}.speck{position:absolute;width:5px;height:5px;background:#fff8;border-radius:50%;left:20%;top:32%;box-shadow:180px 30px 0 #fff9,40px 270px 0 #ffffff60}.speck-b{left:76%;top:60%;width:3px;height:3px}.hero-art{position:absolute;inset:10% 0 7%;display:flex;align-items:center;justify-content:center;animation:float 6s ease-in-out infinite;pointer-events:none}.hero-art svg{width:110%;height:100%;overflow:visible}.device.square .hero-art,.device.tablet .hero-art{inset:0 5% 0}.floor-shadow{position:absolute;left:28%;right:28%;bottom:13%;height:16px;background:#587a5626;filter:blur(11px);border-radius:50%}.top-chrome{position:absolute;top:23px;left:22px;right:22px;display:flex;align-items:center;justify-content:space-between;font-size:12px;opacity:0;pointer-events:none;transition:opacity .25s}.connection{font-size:10px;display:flex;align-items:center;gap:5px;color:#61806b}.connection i,.under-device i{width:5px;height:5px;background:#71927a;border-radius:50%;display:inline-block}.top-spacer{width:53px}.device.controls .top-chrome{opacity:1}.bottom-presence{position:absolute;bottom:32px;left:0;right:0;display:flex;justify-content:center;align-items:center;gap:9px;font-size:11px;color:#65836e;pointer-events:none;transition:bottom .3s}.device.controls .bottom-presence{bottom:123px}.wave{display:flex;align-items:center;gap:3px;height:18px}.wave i{display:block;width:2px;height:6px;background:currentColor;border-radius:3px;animation:wave 1.3s ease-in-out infinite}.wave i:nth-child(2){height:12px;animation-delay:.2s}.wave i:nth-child(3){height:17px;animation-delay:.4s}.wave i:nth-child(4){height:11px;animation-delay:.6s}.wave i:nth-child(5){animation-delay:.8s}.paused .wave i{animation:none;height:3px}.dock{position:absolute;bottom:28px;left:50%;transform:translate(-50%,15px);display:flex;align-items:center;border:1px solid #ffffffa0;border-radius:25px;background:#f9fcf0a0;backdrop-filter:blur(24px);padding:10px 15px;gap:8px;box-shadow:0 8px 24px #23432c0b;opacity:0;visibility:hidden;transition:opacity .25s,transform .25s}.device.controls .dock{opacity:1;visibility:visible;transform:translate(-50%,0)}.dock button{display:grid;justify-items:center;gap:4px;background:transparent;min-width:58px;padding:6px;color:#3e6250}.dock small{font-size:9px;letter-spacing:1px}.dock-divider{width:1px;height:23px;background:#60826820}.dialogue{position:absolute;left:12%;right:12%;bottom:20%;text-align:center;pointer-events:none;font-size:17px;font-weight:500;color:#305142;text-shadow:0 1px 12px #fff;line-height:1.7}.under-device{display:flex;justify-content:space-between;align-items:center;margin:18px auto 26px;max-width:570px;gap:10px;color:var(--muted-foreground,var(--sub));font-size:10px}.under-device>span{display:flex;align-items:center;gap:7px}.under-device button{font-size:11px;padding:6px 0;background:transparent;color:var(--muted-foreground,var(--sub));white-space:nowrap}.under-device button span{margin-left:5px}.studio-footer{border-top:1px solid var(--border,var(--line));display:flex;justify-content:space-between;gap:10px;padding-top:14px;font-size:9px;color:var(--muted-foreground,var(--sub));line-height:1.7}
+.screen-layer{position:absolute;inset:0;z-index:10;overflow:hidden;background:var(--paper);display:flex;flex-direction:column;animation:enter .24s ease-out}.screen-layer.text-layer{background:#f5f8ee85;backdrop-filter:blur(6px)}.panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:24px 20px 15px;flex-shrink:0}.panel-head h2{font-size:19px;font-weight:600;letter-spacing:-.5px}.panel-head .icon{background:transparent;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;padding:4px}.panel-head .text-button{background:transparent;font-size:12px;color:var(--mint);white-space:nowrap}.panel-scroll{padding:8px 22px 24px;overflow-y:auto;flex:1;min-height:0;scrollbar-width:thin}.section-label{font-size:11px;color:var(--sub);margin:18px 0 12px;letter-spacing:.4px}.agent-row{display:flex;align-items:center;width:100%;padding:12px;border:1px solid var(--line);border-radius:17px;background:#fff9;margin-bottom:9px;text-align:left;gap:12px}.agent-row.active{border-color:#8bab96;background:#eaf0e6}.mini-art{width:49px;height:57px;border-radius:12px;overflow:hidden;background:#dde8d8;flex-shrink:0}.mini-art svg{width:100%;height:100%;transform:scale(1.35)}.agent-copy{flex:1}.agent-copy strong{display:block;font-size:13px;font-weight:500}.agent-copy small{font-size:10px;color:var(--sub);display:block;margin-top:4px}.check{font-size:13px;color:var(--mint)}.row-action{display:flex;width:100%;justify-content:space-between;align-items:center;padding:15px 2px;background:transparent;border-bottom:1px solid var(--line);font-size:13px}.row-action span{color:var(--sub);font-size:12px}.inline-actions{display:flex;justify-content:space-between;margin:12px 0}.inline-actions button{background:transparent;color:var(--mint);font-size:12px;padding:7px 0}.signal-note{padding:14px;border-radius:15px;background:#eaf0e5;margin-top:22px;font-size:11px;line-height:1.8;color:#66806d}.signal-note strong{color:#3e654f;font-weight:500}.form-label{display:grid;gap:8px;font-size:11px;margin-bottom:17px;color:var(--sub)}.ui-input{width:100%;height:44px;padding:0 12px;color:var(--ink);border:1px solid var(--line);border-radius:12px;background:#fff9;outline-offset:2px;font-size:13px}.ui-input::placeholder{color:#9ba79d}.ui-input:focus-visible{outline:2px solid var(--mint)}.primary{display:flex;align-items:center;justify-content:center;width:100%;padding:12px 16px;border-radius:14px;background:var(--mint);color:#fff;font-size:13px;min-height:44px}.form-bottom{padding:15px 22px 22px;border-top:1px solid var(--line);background:var(--paper);flex-shrink:0}.avatar-select{display:flex;align-items:center;gap:13px;padding:11px;border:1px solid var(--line);border-radius:15px;width:100%;background:#fff9;text-align:left}.avatar-select>span:nth-child(2){flex:1}.avatar-select strong{display:block;font-size:12px;font-weight:500}.avatar-select small{font-size:10px;color:var(--sub)}.form-error{font-size:11px;color:#ac4d3d;margin-bottom:12px}.welcome-copy{font-size:12px;line-height:1.8;color:var(--sub);margin:0 0 22px}.library-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.avatar-card{position:relative;padding:0;text-align:left;border-radius:17px;overflow:hidden;border:2px solid transparent;background:#fff;box-shadow:0 1px 4px #28482b06}.avatar-card.selected{border-color:var(--mint)}.avatar-preview{height:140px;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at top,#f6f7ea,#dfe8d7)}.avatar-preview.amber{background:linear-gradient(#faf1de,#e9d8b9)}.avatar-preview.lilac{background:linear-gradient(#f0edf9,#d7d3e8)}.avatar-preview svg{height:100%;width:100%;transform:scale(1.04)}.avatar-meta{padding:11px 10px 12px}.avatar-meta strong{display:block;font-size:12px;font-weight:500}.avatar-meta small{font-size:9px;color:var(--sub)}.card-check{position:absolute;top:9px;right:9px;border-radius:50%;width:19px;height:19px;display:grid;place-items:center;background:var(--mint);color:#fff;font-size:11px}.library-tip{font-size:10px;color:var(--sub);line-height:1.8;margin-bottom:16px}.import-card{min-height:192px;border:1px dashed #aabca9;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--sub);border-radius:17px;font-size:12px}.import-card span{font-size:27px;color:#83a18b}.chat-content{flex:1;min-height:0;overflow:auto;padding:20px 22px;display:flex;flex-direction:column;gap:14px}.chat-note{text-align:center;font-size:10px;color:var(--sub);margin-bottom:6px}.bubble{padding:12px 15px;border-radius:15px;background:#ffffffa8;max-width:86%;align-self:flex-start;line-height:1.7;font-size:13px}.bubble.user{align-self:flex-end;background:#3d715c;color:#fff;border-bottom-right-radius:4px}.bubble.assistant{border-bottom-left-radius:4px}.compose{padding:12px 17px;display:flex;gap:9px;align-items:center;border-top:1px solid #ffffff70}.compose textarea{flex:1;min-width:0;height:46px;resize:none;border:1px solid #ffffffa0;border-radius:14px;background:#ffffff85;padding:11px 12px;font-size:13px;color:var(--ink);outline:none}.send{width:39px;height:39px;display:grid;place-items:center;border-radius:12px;background:var(--mint);color:#fff}.send svg{width:19px}.mock-keyboard{padding:11px 5px 15px;background:#d9e0d5c4;border-top:1px solid #ffffff60;flex-shrink:0}.key-row{display:flex;justify-content:center;gap:4px;margin-bottom:5px}.key-row button{background:#fafcf7;border-radius:5px;box-shadow:0 1px 1px #30422f2b;padding:7px 0;width:8.7%;font-size:14px;line-height:1.4}.key-row .wide{width:13%;background:#b9c7b7}.key-row .space{width:48%;font-size:11px;color:var(--sub)}.keyboard-hint{font-size:8px;color:#6c816b;text-align:center;margin-top:8px}.toast{position:absolute;z-index:30;bottom:30px;left:50%;transform:translateX(-50%);width:max-content;max-width:90%;padding:9px 14px;border-radius:20px;background:#274e3feb;color:#fff;font-size:11px;box-shadow:0 4px 15px #0001}.device.square .avatar-preview,.device.tablet .avatar-preview{height:150px}.device.tablet .library-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.device.tablet .panel-scroll{padding-left:30px;padding-right:30px}.device.tablet .mock-keyboard{padding:5px;max-width:500px;width:100%;align-self:center}.device.tablet .key-row button{padding:4px}.eye{transform-box:fill-box;transform-origin:center;animation:blink 6.2s infinite}.speaking .mouth{transform-box:fill-box;transform-origin:center;animation:talk .38s infinite alternate}.speaking .hero-art{animation:float 3s ease-in-out infinite}.pn-page{height:auto!important;min-height:0!important}.pn-preview{min-height:0!important;border:0!important}.pa-product-only .pn-page{display:block!important}.pa-product-only .pn-notes{display:none!important}.pa-product-only .pn-preview{overflow:visible!important}.pa-product-only{overflow:auto!important}
+@keyframes float{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-10px) rotate(1deg)}}@keyframes blink{0%,43%,47%,100%{transform:scaleY(1)}45%{transform:scaleY(.08)}}@keyframes talk{from{transform:scaleY(.5)}to{transform:scaleY(1.8)}}@keyframes wave{0%,100%{transform:scaleY(.6);opacity:.55}50%{transform:scaleY(1);opacity:1}}@keyframes enter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:480px){.studio-head{margin-bottom:20px}.studio-head h1{font-size:27px}.eyebrow{font-size:8px;letter-spacing:1.5px}.study-badge{font-size:9px}.ratios button{padding:7px 9px;font-size:11px}.ratios button small{font-size:9px}.first-use{font-size:10px}.device{border-radius:25px}.device.square,.device.tablet{border-radius:20px}.studio-footer{display:block;font-size:9px}.studio-footer span{display:block}.under-device{font-size:9px}.device.square .panel-head,.device.tablet .panel-head{padding:12px 15px 7px}.device.square .panel-head h2,.device.tablet .panel-head h2{font-size:16px}.device.square .avatar-preview,.device.tablet .avatar-preview{height:100px}.device.tablet .library-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.device.tablet .mock-keyboard{display:none}.device.square .key-row button{padding:4px 0}.device.square .keyboard-hint{display:none}.device.square .mock-keyboard{padding:6px 4px}.device.square .compose{padding:6px 12px}.device.square .chat-content{padding:9px 15px}.device.square .chat-note{display:none}.device.square .bottom-presence,.device.tablet .bottom-presence{bottom:16px}.device.square.controls .bottom-presence,.device.tablet.controls .bottom-presence{bottom:103px}.device.square .dock,.device.tablet .dock{bottom:16px;padding:5px 12px}.device.square .dock button,.device.tablet .dock button{padding:4px;min-width:50px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<main class="studio">
+  <header class="studio-head"><div><div class="eyebrow">XIAOZHI / INTERACTION STUDY <span>0001</span></div><h1>小智，面对面<span class="title-dot">。</span></h1><p>让人物成为界面，让对话自然发生。</p></div><span class="study-badge">可交互原型</span></header>
+  <nav class="preview-tools" aria-label="原型预览"><div class="ratios" aria-label="屏幕比例"><button data-ratio="phone">手机 <small>9:16</small></button><button data-ratio="square">方屏 <small>1:1</small></button><button data-ratio="tablet">平板 <small>4:3</small></button></div><button class="first-use" id="first-use">体验首次配置 ↗</button></nav>
+  <div class="device-wrap"><section class="device ui-preview" id="device" aria-label="小智应用预览">
+    <div class="world" id="world" tabindex="0" role="button" aria-label="轻触人物页面显示或隐藏操作图标"><div class="halo"></div><div class="orbit orbit-a"></div><div class="orbit orbit-b"></div><div class="speck speck-a"></div><div class="speck speck-b"></div><div class="hero-art" id="hero-art"></div><div class="floor-shadow"></div></div>
+    <div class="top-chrome" id="top-chrome"><span class="connection"><i></i> 已连接</span><span id="current-name">小智 01</span><span class="top-spacer"></span></div>
+    <div class="dialogue" id="dialogue" aria-live="polite"></div>
+    <div class="bottom-presence" id="presence"><div class="wave" id="wave"><i></i><i></i><i></i><i></i><i></i></div><span id="presence-label">我在听</span></div>
+    <nav class="dock" id="dock" aria-label="人物页操作"><button id="settings-button" aria-label="打开设置"><span data-icon="settings"></span><small>设置</small></button><span class="dock-divider"></span><button id="mic-button" aria-label="暂停麦克风"><span data-icon="mic"></span><small id="mic-label">麦克风</small></button><span class="dock-divider"></span><button id="keyboard-button" aria-label="打开文字输入"><span data-icon="keyboard"></span><small>键盘</small></button></nav>
+    <div class="screen-layer" id="screen-layer" hidden></div><div class="toast" id="toast" role="status" hidden></div>
+  </section></div>
+  <div class="under-device"><span><i></i> <span id="preview-caption">轻触人物区域，唤出操作入口</span></span><button id="demo-voice">模拟小智回答 <span>▷</span></button></div>
+  <footer class="studio-footer"><span>交互演示 · 人物为原创示意图，语音与回复为模拟</span><span>本地保存智能体与形象绑定</span></footer>
+</main>
+<script>window.__PROTOTYPE_NOTES__ = {
+ schemaVersion:2, activeScenario:'immersive',
+ state:{product:{page:'chat',layers:[],ratio:'phone',controls:false,voice:'listening',activeAgent:'a1',agents:[{id:'a1',name:'小智 01',avatar:'mint',url:'wss://example.invalid/xiaozhi/v1/',mac:'02:00:00:00:00:01'},{id:'a2',name:'小智 02',avatar:'amber',url:'wss://example.invalid/xiaozhi/v1/',mac:'02:00:00:00:00:02'}],avatars:[{id:'mint',name:'薄荷',theme:'mint'},{id:'amber',name:'琥珀',theme:'amber'},{id:'lilac',name:'月白',theme:'lilac'}],messages:[],draft:null,returnTo:'settings',error:''}},
+ scenarios:{immersive:{state:{product:{layers:[],controls:false}}},controls:{state:{product:{layers:[],controls:true}}},typing:{state:{product:{layers:['text'],controls:false}}},settings:{state:{product:{layers:['settings'],controls:false}}},library:{state:{product:{layers:['library'],controls:false}}},square:{state:{product:{ratio:'square',layers:[],controls:false}}},firstUse:{state:{product:{layers:['config'],draft:{id:'new',name:'',avatar:'mint',url:'',mac:''},returnTo:'first',controls:false}}}},
+ header:{title:'小智人物对话 · 0001',subtitle:'HTML交互原型。全部连接、语音与回复为模拟。'},
+ cards:[{id:'immersive',title:'沉浸式对话',body:'默认隐藏操作入口，轻触人物区域显示设置、麦克风、键盘。闲置四秒自动隐藏是当前提案。VAD/AEC/抗环境音打断需后续真机验证。',target:{anchor:'device'},when:{'product.layers':[]}},{id:'typing',title:'全屏半透明输入',body:'输入层覆盖整个角色区域。输入期间暂停收音，关闭恢复先前麦克风状态。屏幕键盘仅示意；真实客户端使用系统输入法。',target:{anchor:'text-panel'},when:{'product.layers.includes':'text'}},{id:'config',title:'绑定智能体和形象',body:'每份智能体配置选择一个库中形象；保存后切换自动联动并持久保存。首次配置完成直接进入人物页。原型不验证真实网络或服务端授权。',target:{anchor:'config-panel'},when:{'product.layers.includes':'config'}},{id:'library',title:'形象预览卡片库',body:'导入多个.mavatar；配置时可选择形象并保存绑定。原型只保存文件名和示意卡片，不解析或渲染.mavatar文件。正式形象由Mesh Avatar Studio制作。',target:{anchor:'library-panel'},when:{'product.layers.includes':'library'}},{id:'settings',title:'多智能体',body:'切换智能体时停止当前模拟回答并更换绑定形象，记住最近智能体。音色和性格继续由小智后台配置。',target:{anchor:'settings-panel'},when:{'product.layers.includes':'settings'}}]
+};
+</script><script>/* Unified prototype state coordinator: JS state is the single source of truth; product DOM and viewers consume committed state only. */
+(function () {
+  'use strict';
+
+  if (window.PrototypeViewers) return;
+
+  var currentState = {};
+  var scenarioBaseState = {};
+  var activeScenario = '';
+  var stateAdapters = {};
+  var viewers = {};
+  var scenarios = {};
+  var hasCommitted = false;
+  var isCommitting = false;
+  var pendingCommit = null;
+
+  /* Detect plain objects so arrays and DOM nodes are not treated as recursively mergeable state. */
+  function isPlainObject(value) {
+    return !!value && Object.prototype.toString.call(value) === '[object Object]';
+  }
+
+  /* Deep-clone public state so adapters, viewers, or callers cannot bypass setState and mutate the source of truth. */
+  function cloneValue(value) {
+    if (Array.isArray(value)) return value.map(cloneValue);
+    if (!isPlainObject(value)) return value;
+    var copy = {};
+    Object.keys(value).forEach(function (key) { copy[key] = cloneValue(value[key]); });
+    return copy;
+  }
+
+  /* Recursively merge state fragments; arrays replace wholesale to avoid stale combined entries after multiple patches. */
+  function mergeState(base, patch) {
+    var result = isPlainObject(base) ? cloneValue(base) : {};
+    if (!isPlainObject(patch)) return result;
+    Object.keys(patch).forEach(function (key) {
+      result[key] = isPlainObject(patch[key]) && isPlainObject(result[key])
+        ? mergeState(result[key], patch[key])
+        : cloneValue(patch[key]);
+    });
+    return result;
+  }
+
+  /* Normalize each namespace in registration order so product state has a stable shape. */
+  function normalizeState(nextState) {
+    var normalized = isPlainObject(nextState) ? cloneValue(nextState) : {};
+    Object.keys(stateAdapters).forEach(function (name) {
+      var adapter = stateAdapters[name];
+      if (!adapter || typeof adapter.normalize !== 'function') return;
+      try {
+        var normalizedValue = adapter.normalize(cloneValue(normalized[name]), cloneValue(normalized));
+        if (normalizedValue !== undefined) normalized[name] = normalizedValue;
+      } catch (error) {
+        console.error('[prototype-viewers] State normalization failed: ' + name, error);
+      }
+    });
+    return normalized;
+  }
+
+  /* Optionally sync scenario to URL; default skips history so routine state patches do not pollute browser history. */
+  function syncSceneUrl(scene, historyMode) {
+    if (!historyMode || !window.history || !window.URL) return;
+    try {
+      var url = new URL(window.location.href);
+      if (scene) url.searchParams.set('scene', scene);
+      else url.searchParams.delete('scene');
+      if (historyMode === 'push') window.history.pushState(null, '', url.toString());
+      else if (historyMode === 'replace') window.history.replaceState(null, '', url.toString());
+    } catch (_) {
+      /* State commit should still succeed when file:// or older browsers cannot update the URL. */
+    }
+  }
+
+  /* Perform one atomic commit in strict order: normalize → adapter apply → viewer render. */
+  function commit(nextState, options) {
+    var opts = options || {};
+    if (isCommitting) {
+      pendingCommit = { state: cloneValue(nextState), options: opts };
+      return getState();
+    }
+    isCommitting = true;
+    currentState = normalizeState(nextState);
+    if (opts.baseline) scenarioBaseState = cloneValue(currentState);
+    if (Object.prototype.hasOwnProperty.call(opts, 'scene')) activeScenario = opts.scene || '';
+    Object.keys(stateAdapters).forEach(function (name) {
+      var adapter = stateAdapters[name];
+      if (!adapter || typeof adapter.apply !== 'function') return;
+      try {
+        adapter.apply(cloneValue(currentState[name]), cloneValue(currentState));
+      } catch (error) {
+        console.error('[prototype-viewers] State apply failed: ' + name, error);
+      }
+    });
+    Object.keys(viewers).forEach(function (name) {
+      var viewer = viewers[name];
+      if (!viewer || typeof viewer.render !== 'function') return;
+      try {
+        viewer.render(cloneValue(currentState));
+      } catch (error) {
+        console.error('[prototype-viewers] Viewer render failed: ' + name, error);
+      }
+    });
+    hasCommitted = true;
+    syncSceneUrl(activeScenario, opts.history);
+    isCommitting = false;
+    if (pendingCommit) {
+      var queued = pendingCommit;
+      pendingCommit = null;
+      return commit(queued.state, queued.options);
+    }
+    return getState();
+  }
+
+  /* Register a top-level state namespace adapter; post-init registration joins the full commit pipeline immediately. */
+  function registerState(name, adapter) {
+    if (!name) throw new Error('[prototype-viewers] registerState missing name.');
+    stateAdapters[name] = typeof adapter === 'function' ? { apply: adapter } : (adapter || {});
+    if (hasCommitted) commit(currentState, { scene: activeScenario });
+    return function () { delete stateAdapters[name]; };
+  }
+
+  /* Register a state consumer; post-init registration receives the current full state immediately. */
+  function registerViewer(name, viewer) {
+    if (!name) throw new Error('[prototype-viewers] registerViewer missing name.');
+    viewers[name] = typeof viewer === 'function' ? { render: viewer } : (viewer || {});
+    if (hasCommitted && typeof viewers[name].render === 'function') {
+      try {
+        viewers[name].render(getState());
+      } catch (error) {
+        console.error('[prototype-viewers] Viewer initial render failed: ' + name, error);
+      }
+    }
+    return function () { delete viewers[name]; };
+  }
+
+  /* Return a copy of the single source of truth. */
+  function getState() {
+    return cloneValue(currentState);
+  }
+
+  /* Return the active explicit scenario ID; manual set/patch exits the scenario by default. */
+  function getActiveScenario() {
+    return activeScenario;
+  }
+
+  /* Shallow-copy commit options so internal default filling does not mutate caller objects. */
+  function copyOptions(options) {
+    var copy = {};
+    Object.keys(options || {}).forEach(function (key) { copy[key] = options[key]; });
+    return copy;
+  }
+
+  /* Replace current state with a full snapshot. */
+  function setState(nextState, options) {
+    var opts = copyOptions(options);
+    if (!Object.prototype.hasOwnProperty.call(opts, 'scene')) opts.scene = '';
+    return commit(nextState, opts);
+  }
+
+  /* Deep-merge partial state; arrays and primitives replace wholesale. */
+  function patchState(partial, options) {
+    var opts = copyOptions(options);
+    if (!Object.prototype.hasOwnProperty.call(opts, 'scene')) opts.scene = '';
+    return commit(mergeState(currentState, partial), opts);
+  }
+
+  /* Register an explicit scenario; standard shape is { extends, state }, with direct state objects also accepted. */
+  function registerScenario(id, configOrState) {
+    if (!id) throw new Error('[prototype-viewers] registerScenario missing id.');
+    scenarios[id] = cloneValue(configOrState || {});
+  }
+
+  /* Resolve scenario inheritance recursively and block cyclic extends. */
+  function resolveScenario(id, chain) {
+    var config = scenarios[id];
+    if (!config) return null;
+    var visited = chain || [];
+    if (visited.indexOf(id) !== -1) {
+      console.error('[prototype-viewers] Scenario inheritance cycle: ' + visited.concat(id).join(' -> '));
+      return null;
+    }
+    var standard = Object.prototype.hasOwnProperty.call(config, 'state') || Object.prototype.hasOwnProperty.call(config, 'extends');
+    var ownState = standard ? config.state || {} : config;
+    if (!standard || !config.extends) return cloneValue(ownState);
+    var parentState = resolveScenario(config.extends, visited.concat(id));
+    return parentState ? mergeState(parentState, ownState) : null;
+  }
+
+  /* Activate a scenario on top of snapshot default state to avoid leaking state from the previous scenario. */
+  function activateScenario(id, options) {
+    var scenarioState = resolveScenario(id, []);
+    if (!scenarioState) return false;
+    var opts = copyOptions(options);
+    opts.scene = id;
+    commit(mergeState(scenarioBaseState, scenarioState), opts);
+    return true;
+  }
+
+  window.PrototypeViewers = {
+    registerState: registerState,
+    registerViewer: registerViewer,
+    getState: getState,
+    getActiveScenario: getActiveScenario,
+    setState: setState,
+    patchState: patchState,
+    registerScenario: registerScenario,
+    activateScenario: activateScenario
+  };
+})();
+</script><script>/* Interaction-only mock. No recording, network connection or .mavatar decoding. */
+(() => {
+ 'use strict';
+ const V=window.PrototypeViewers, $=id=>document.getElementById(id), storageKey='xiaozhi-avatar-prototype-0001';
+ const icons={settings:'<path d="m9 3 1-1h4l1 3 2 1 3-1 2 4-2 2v2l2 2-2 4-3-1-2 1-1 3h-4l-1-3-2-1-3 1-2-4 2-2v-2L2 9l2-4 3 1 2-1z"/><circle cx="12" cy="12" r="3"/>',mic:'<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/>',keyboard:'<rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h1m3 0h1m3 0h1m3 0h1M6 12h1m3 0h1m3 0h1m3 0h1M7 16h10"/>',back:'<path d="m14 5-7 7 7 7"/>',close:'<path d="m6 6 12 12M6 18 18 6"/>',send:'<path d="m5 12 7-7 7 7M12 5v15"/>',edit:'<path d="m16 3 5 5-12 12H4v-5L16 3zM13 6l5 5"/>'};
+ const icon=n=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[n]||icons.back}</svg>`;
+ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ let uid=0,hideTimer,voiceTimer,toastTimer,lastLayer='',lastHero='',restored=false,previousVoice='listening';
+ function art(theme='mint'){
+  const id='art'+(++uid), colors={mint:['#e2eee2','#95b8a0','#426c5b','#1e4439'],amber:['#f9e7be','#d5b16c','#8d6a38','#56402b'],lilac:['#eee8fa','#b4a6cf','#76678f','#483c60']},c=colors[theme]||colors.mint;
+  return `<svg viewBox="0 0 400 490" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="原创机器人示意形象"><defs><linearGradient id="${id}shell" x1="90" y1="110" x2="300" y2="360" gradientUnits="userSpaceOnUse"><stop stop-color="#fffdf2"/><stop offset=".48" stop-color="#f4f4df"/><stop offset="1" stop-color="${c[1]}"/></linearGradient><linearGradient id="${id}body" x1="150" y1="300" x2="265" y2="456"><stop stop-color="#fbfbed"/><stop offset="1" stop-color="${c[1]}"/></linearGradient><linearGradient id="${id}face" x1="115" y1="183" x2="290" y2="276"><stop stop-color="${c[3]}"/><stop offset="1" stop-color="${c[2]}"/></linearGradient><radialGradient id="${id}shine"><stop stop-color="#ffffff" stop-opacity=".8"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
+  <path d="M199 116v-24" stroke="${c[2]}" stroke-width="6" stroke-linecap="round"/><circle cx="199" cy="86" r="13" fill="${c[1]}"/><circle cx="195" cy="82" r="4" fill="#fff9"/>
+  <path d="M112 330c-26 0-40 28-39 52 1 16 14 24 25 14l30-39" fill="url(#${id}body)" stroke="${c[1]}"/><path d="M290 329c27-3 39 25 35 50-2 17-14 23-25 10l-27-35" fill="url(#${id}body)" stroke="${c[1]}"/>
+  <path d="M163 410c-13 14-19 27-17 38 2 12 33 14 41 3l13-27m37-14c13 14 19 27 17 38-2 12-33 14-41 3l-13-27" fill="${c[2]}"/><ellipse cx="167" cy="446" rx="19" ry="10" fill="${c[1]}"/><ellipse cx="234" cy="446" rx="19" ry="10" fill="${c[1]}"/>
+  <path d="M148 302c-34 31-36 78-18 108 19 28 122 28 141-1 19-30 15-79-20-108" fill="url(#${id}body)" stroke="${c[1]}" stroke-width="1.4"/><path d="M151 325c12 20 85 20 98 0" stroke="#fff9" stroke-width="3"/><path d="M173 364h54l-7 36h-40z" fill="${c[2]}" opacity=".25"/><circle cx="200" cy="374" r="9" fill="${c[2]}"/><path d="m196 374 3 3 5-6" stroke="#e0f0d4" stroke-width="1.7" stroke-linecap="round"/><circle cx="191" cy="413" r="1.5" fill="${c[2]}"/><circle cx="200" cy="413" r="1.5" fill="${c[2]}"/><circle cx="209" cy="413" r="1.5" fill="${c[2]}"/>
+  <rect x="65" y="183" width="32" height="74" rx="16" fill="${c[2]}"/><rect x="306" y="183" width="29" height="74" rx="14" fill="${c[2]}"/><rect x="69" y="195" width="13" height="42" rx="6" fill="${c[1]}"/>
+  <path d="M87 205c-1-66 38-103 113-103s115 37 114 103l-4 42c-4 45-39 71-110 71S94 292 90 247l-3-42z" fill="url(#${id}shell)" stroke="${c[1]}" stroke-width="1.5"/><path d="M110 166c19-36 61-46 94-43" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".65"/>
+  <path d="M110 212c0-33 25-49 90-49s91 16 91 49v28c0 37-31 54-91 54s-90-17-90-54v-28z" fill="url(#${id}face)"/><path d="M126 190c17-12 48-17 75-16" stroke="#fff" stroke-opacity=".11" stroke-width="3" stroke-linecap="round"/>
+  <g class="eye"><rect x="146" y="211" width="14" height="25" rx="7" fill="#e8f7cf"/><rect x="242" y="211" width="14" height="25" rx="7" fill="#e8f7cf"/></g><ellipse cx="140" cy="247" rx="13" ry="5" fill="#b4d49b" opacity=".22"/><ellipse cx="262" cy="247" rx="13" ry="5" fill="#b4d49b" opacity=".22"/>
+  <path class="mouth" d="M185 248q15 18 30 0" stroke="#e8f7cf" stroke-width="4" stroke-linecap="round"/><path d="M165 307q35 10 70 0" stroke="${c[2]}" stroke-opacity=".35" stroke-width="3" stroke-linecap="round"/><ellipse cx="115" cy="186" rx="35" ry="64" fill="url(#${id}shine)" opacity=".25"/>
+  </svg>`;
+ }
+ const get=()=>V.getState().product, patch=p=>V.patchState({product:p});
+ function persist(p){try{localStorage.setItem(storageKey,JSON.stringify({agents:p.agents,avatars:p.avatars,activeAgent:p.activeAgent}));}catch{}}
+ function toast(text){clearTimeout(toastTimer);$('toast').textContent=text;$('toast').hidden=false;toastTimer=setTimeout(()=>$('toast').hidden=true,2200);}
+ function stopVoice(){clearTimeout(voiceTimer);$('dialogue').textContent='';}
+ function open(layer){stopVoice();clearTimeout(hideTimer);patch({layers:[layer],controls:false,voice:get().voice==='paused'?'paused':'listening'});}
+ function closeLayer(){const p=get();patch({layers:[],controls:false,voice:lastLayer==='text'?previousVoice:p.voice,error:''});}
+ function showControls(show){clearTimeout(hideTimer);patch({controls:show});if(show)hideTimer=setTimeout(()=>{if(!get().layers.length)patch({controls:false});},4000);}
+ function head(title,back='settings',right=''){return `<header class="panel-head"><button class="icon" data-go="${back}" aria-label="返回">${icon('back')}</button><h2>${title}</h2>${right||'<span style="width:32px"></span>'}</header>`;}
+ function current(p){return p.agents.find(a=>a.id===p.activeAgent)||p.agents[0]||{name:'小智',avatar:'mint'};}
+ function avatar(p,id){return p.avatars.find(a=>a.id===id)||p.avatars[0];}
+ function settings(p){return `<section id="settings-panel" class="panel-scroll"><div class="section-label">我的小智</div>${p.agents.map(a=>`<button class="agent-row ${a.id===p.activeAgent?'active':''}" data-agent="${esc(a.id)}"><span class="mini-art">${art(avatar(p,a.avatar).theme)}</span><span class="agent-copy"><strong>${esc(a.name)}</strong><small>${esc(avatar(p,a.avatar).name)} · 已保存配置</small></span><span class="check">${a.id===p.activeAgent?'✓':'↗'}</span></button>`).join('')}<div class="inline-actions"><button data-new>＋ 添加小智</button><button data-edit>编辑当前配置 ↗</button></div><div class="section-label">人物</div><button class="row-action" data-library>形象库<span>${p.avatars.length} 个形象　›</span></button><div class="signal-note"><strong>自然对话</strong><br>自动检测说话 · 回声消除 · 语音打断<br>音色与性格由小智后台配置。</div></section>`;}
+ function config(p){const d=p.draft||current(p),a=avatar(p,d.avatar),first=p.returnTo==='first';return `${head(first?'你好，先认识一下':'配置小智',first?'exit':'settings')}<form id="config-panel" class="panel-scroll">${first?'<p class="welcome-copy">连接你的小智，选择它的样子。<br>以后打开，就能直接见面。</p>':''}<label class="form-label">名称<input class="ui-input" name="name" required value="${esc(d.name)}" placeholder="给小智起个名字" autocomplete="off"></label><label class="form-label">服务地址<input class="ui-input" name="url" required value="${esc(d.url)}" placeholder="wss://你的服务地址/xiaozhi/v1/" autocomplete="off"></label><label class="form-label">设备标识（MAC）<input class="ui-input" name="mac" required value="${esc(d.mac)}" placeholder="02:00:00:00:00:01" autocomplete="off"></label><label class="form-label">Token（选填）<input class="ui-input" name="token" type="password" placeholder="原型请勿填写真实密钥" autocomplete="off"></label><div class="form-label"><span>指定形象</span><button type="button" class="avatar-select" data-pick-avatar><span class="mini-art">${art(a.theme)}</span><span><strong>${esc(a.name)}</strong><small>从形象库选择</small></span><span>›</span></button></div><p class="form-error" role="alert">${esc(p.error)}</p></form><div class="form-bottom"><button type="submit" form="config-panel" class="primary">${first?'保存，开始见面':'保存配置'}</button></div>`;}
+ function library(p){const selected=p.draft?.avatar;return `${head('形象库',p.returnTo==='config'?'config':'settings','<button class="text-button" data-import>＋ 导入</button>')}<section class="panel-scroll" id="library-panel"><p class="library-tip">${p.returnTo==='config'?'为这个小智选择形象，返回后保存配置。':'由 Mesh Avatar Studio 制作，导入后可在小智配置中绑定。'}</p><div class="library-grid">${p.avatars.map(a=>`<button class="avatar-card ${selected===a.id?'selected':''}" data-avatar="${esc(a.id)}" aria-label="选择形象 ${esc(a.name)}"><div class="avatar-preview ${esc(a.theme)}">${art(a.theme)}</div><div class="avatar-meta"><strong>${esc(a.name)}</strong><small>${a.imported?'导入示意 · 预览待加载':'.mavatar · 示例形象'}</small></div>${selected===a.id?'<span class="card-check">✓</span>':''}</button>`).join('')}<button class="import-card" data-import><span>＋</span>导入形象<small>.mavatar</small></button></div><input id="file-input" type="file" accept=".mavatar" multiple hidden></section>`;}
+ function textPanel(p){return `${head('文字对话','exit','<button class="text-button" data-go="exit">完成</button>')}<section id="text-panel" class="chat-content"><p class="chat-note">文字输入中，麦克风已暂停</p><div class="bubble assistant">我在。今天想聊些什么？</div>${p.messages.map(m=>`<div class="bubble ${m.role}">${esc(m.text)}</div>`).join('')}</section><form class="compose" id="compose-form"><textarea id="message-input" aria-label="输入消息" placeholder="想说的话，写在这里…" rows="1"></textarea><button class="send" aria-label="发送消息">${icon('send')}</button></form><div class="mock-keyboard" aria-label="系统键盘示意">${['qwertyuiop','asdfghjkl','zxcvbnm'].map((row,i)=>`<div class="key-row">${i===2?'<button class="wide" data-key="shift" aria-label="切换大写">⇧</button>':''}${[...row].map(k=>`<button data-key="${k}">${k}</button>`).join('')}${i===2?'<button class="wide" data-key="backspace" aria-label="退格">⌫</button>':''}</div>`).join('')}<div class="key-row"><button class="wide" data-key="你好">你好</button><button class="space" data-key=" ">空格</button><button class="wide" data-go="exit">收起</button></div><div class="keyboard-hint">键盘为原型示意，也可直接使用电脑键盘输入</div></div>`;}
+ function render(p){
+  const layer=p.layers.at(-1)||'',agent=current(p),a=avatar(p,agent.avatar),key=agent.id+'-'+a.id;
+  $('device').className='device ui-preview '+p.ratio+(p.controls?' controls':'')+(p.voice==='speaking'?' speaking':'')+(p.voice==='paused'?' paused':'');
+  $('world').className='world '+a.theme;if(lastHero!==key){$('hero-art').innerHTML=art(a.theme);lastHero=key;}
+  $('current-name').textContent=agent.name;$('presence-label').textContent=p.voice==='paused'?'麦克风已暂停':p.voice==='speaking'?'正在回答':'我在听';$('mic-label').textContent=p.voice==='paused'?'已暂停':'麦克风';$('mic-button').setAttribute('aria-label',p.voice==='paused'?'开启麦克风':'暂停麦克风');
+  document.querySelectorAll('[data-ratio]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.ratio===p.ratio));
+  $('preview-caption').textContent=p.ratio==='square'?'1:1 方屏 · 人物与操作随比例适配':'轻触人物区域，唤出操作入口';
+  const el=$('screen-layer');el.hidden=!layer;el.className='screen-layer'+(layer==='text'?' text-layer':'');
+  if(layer){el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label',({text:'文字对话',config:'配置小智',library:'形象库',settings:'设置'})[layer]);if(layer==='settings')el.innerHTML=head('设置','exit')+settings(p);if(layer==='config')el.innerHTML=config(p);if(layer==='library')el.innerHTML=library(p);if(layer==='text'){const draft=$('message-input')?.value||'';el.innerHTML=textPanel(p);$('message-input').value=draft;}}
+  $('world').tabIndex=layer?-1:0;$('dock').inert=!!layer;lastLayer=layer;
+  persist(p);
+ }
+ V.registerState('product',{apply:render});
+ function start(){if(!Object.keys(V.getState()).length){const snap=window.__PROTOTYPE_NOTES__;Object.entries(snap.scenarios).forEach(([id,s])=>V.registerScenario(id,s));V.setState(snap.state,{baseline:true});V.activateScenario(snap.activeScenario);}if(!restored){restored=true;try{const saved=JSON.parse(localStorage.getItem(storageKey)||'null');if(saved&&Array.isArray(saved.agents)&&saved.agents.length&&Array.isArray(saved.avatars)&&saved.avatars.some(a=>a.id==='mint')&&!new URLSearchParams(location.search).has('scene'))patch(saved);}catch{}}}
+ // Read persisted data before registering the adapter's first commit can overwrite it.
+ let savedBeforeInit;try{savedBeforeInit=localStorage.getItem(storageKey);}catch{}
+ // Viewer initializes on DOMContentLoaded first; registerState only joins after its first commit.
+ if(savedBeforeInit){try{const d=JSON.parse(savedBeforeInit);if(Array.isArray(d.agents)&&d.agents.length&&Array.isArray(d.avatars)&&d.avatars.some(a=>a.id==='mint')&&!new URLSearchParams(location.search).has('scene'))Object.assign(window.__PROTOTYPE_NOTES__.state.product,d);}catch{}}
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+ document.querySelectorAll('[data-icon]').forEach(n=>n.innerHTML=icon(n.dataset.icon));
+ $('world').onclick=()=>showControls(!get().controls);$('world').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();showControls(!get().controls);}};
+ $('settings-button').onclick=()=>open('settings');$('keyboard-button').onclick=()=>{previousVoice=get().voice==='paused'?'paused':'listening';open('text');};
+ $('mic-button').onclick=()=>{stopVoice();patch({voice:get().voice==='paused'?'listening':'paused'});showControls(true);};
+ function speak(){stopVoice();if(get().layers.length)return;patch({voice:'speaking'});$('dialogue').textContent='我在，慢慢说。';voiceTimer=setTimeout(()=>{patch({voice:'listening'});$('dialogue').textContent='';},3600);}
+ $('demo-voice').onclick=()=>{if(get().layers.length)patch({layers:[]});speak();};
+ document.querySelectorAll('[data-ratio]').forEach(b=>b.onclick=()=>patch({ratio:b.dataset.ratio,...(get().layers.at(-1)==='config'?{draft:draftFromForm()}: {})}));
+ $('first-use').onclick=()=>{stopVoice();patch({layers:['config'],returnTo:'first',draft:{id:'new',name:'',url:'',mac:'',avatar:'mint'},error:''});};
+ function draftFromForm(){const f=$('config-panel');if(!f)return get().draft;const fd=new FormData(f);return {...get().draft,name:String(fd.get('name')||'').trim(),url:String(fd.get('url')||'').trim(),mac:String(fd.get('mac')||'').trim()};}
+ $('screen-layer').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const p=get();
+  if(b.hasAttribute('data-go')){const go=b.dataset.go;if(go==='exit')closeLayer();else if(go==='config')patch({layers:['config'],returnTo:p.configOrigin||'settings'});else open(go);}
+  if(b.hasAttribute('data-agent')){stopVoice();patch({activeAgent:b.dataset.agent,layers:[],controls:false,voice:'listening',messages:[]});toast('已切换到 '+current(get()).name);}
+  if(b.hasAttribute('data-new'))patch({layers:['config'],returnTo:'settings',draft:{id:'new',name:'',url:'',mac:'',avatar:'mint'},error:''});
+  if(b.hasAttribute('data-edit'))patch({layers:['config'],returnTo:'settings',draft:{...current(p)},error:''});
+  if(b.hasAttribute('data-library'))patch({layers:['library'],returnTo:'settings',draft:null});
+  if(b.hasAttribute('data-pick-avatar'))patch({draft:draftFromForm(),layers:['library'],returnTo:'config',configOrigin:p.returnTo});
+  if(b.hasAttribute('data-avatar')){if(p.returnTo==='config')patch({draft:{...p.draft,avatar:b.dataset.avatar},layers:['config'],returnTo:p.configOrigin||'settings'});else toast('编辑小智配置时可绑定这个形象');}
+  if(b.hasAttribute('data-import'))$('file-input').click();
+  if(b.hasAttribute('data-key')){const t=$('message-input'),k=b.dataset.key;if(k==='shift'){toast('可使用电脑键盘输入大写');return;}t.value=k==='backspace'?t.value.slice(0,-1):t.value+k;t.focus();}
+ });
+ $('screen-layer').addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='config-panel'){const d=draftFromForm();let valid=false;try{const u=new URL(d.url);valid=['ws:','wss:'].includes(u.protocol)&&!!u.hostname;}catch{}if(!d.name||!d.mac||!valid){patch({draft:d,error:'请填写名称、设备标识及有效的 ws:// 或 wss:// 地址。'});return;}const p=get(),id=d.id==='new'?'agent-'+Date.now():d.id,record={...d,id};const agents=d.id==='new'?[...p.agents,record]:p.agents.map(a=>a.id===id?record:a);patch({agents,activeAgent:id,draft:null,layers:[],controls:false,voice:'listening',error:'',messages:[]});toast('配置与形象绑定已保存');}
+  if(e.target.id==='compose-form'){const t=$('message-input').value.trim();if(!t)return;const p=get();patch({messages:[...p.messages,{role:'user',text:t},{role:'assistant',text:'收到啦，我在听。我们接着聊。'}].slice(-12)});$('message-input').value='';$('text-panel').scrollTop=$('text-panel').scrollHeight;}
+ });
+ $('screen-layer').addEventListener('keydown',e=>{if(e.target.id==='message-input'&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('compose-form').requestSubmit();}});
+ $('screen-layer').addEventListener('change',e=>{if(e.target.id!=='file-input')return;const files=[...e.target.files],valid=files.filter(f=>/\.mavatar$/i.test(f.name));if(!valid.length){toast('请选择 .mavatar 文件');return;}const p=get();patch({avatars:[...p.avatars,...valid.map((f,i)=>({id:'import-'+Date.now()+'-'+i,name:f.name.replace(/\.mavatar$/i,''),theme:'mint',imported:true}))]});toast('已添加形象卡片（导入预览示意）');});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(get().layers.length)closeLayer();else showControls(false);}});
+ window.XiaozhiPrototype={art,getState:get};
+})();
+</script>
+</body></html>
