@@ -5,6 +5,7 @@ import '../services/avatar_server.dart';
 import '../services/conversation_session.dart';
 import '../widgets/avatar_view.dart';
 import 'chat_overlay.dart';
+import '../widgets/audio_controls_dialog.dart';
 
 class CharacterScreen extends StatefulWidget {
   const CharacterScreen({
@@ -15,7 +16,9 @@ class CharacterScreen extends StatefulWidget {
     required this.onSettings,
     required this.onRetry,
     this.avatarBuilder,
+    this.onThresholdChanged,
   });
+  final ValueChanged<int>? onThresholdChanged;
   final AgentProfile profile;
   final AvatarServer server;
   final ConversationSession session;
@@ -61,6 +64,19 @@ class _CharacterScreenState extends State<CharacterScreen> {
     }
   }
 
+  Future<void> _audioControls() async {
+    _hide?.cancel();
+    await showDialog<void>(
+      context: context,
+      builder:
+          (_) => AudioControlsDialog(
+            session: widget.session,
+            onThresholdChanged: widget.onThresholdChanged,
+          ),
+    );
+    if (mounted) _reveal();
+  }
+
   @override
   void dispose() {
     _hide?.cancel();
@@ -94,9 +110,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
               return SafeArea(
                 child: Stack(
                   children: [
-                    if (session.connected &&
-                        session.micEnabled &&
-                        !session.awake)
+                    if (session.micEnabled && !session.awake)
                       Positioned(
                         bottom: 88,
                         left: 16,
@@ -178,15 +192,17 @@ class _CharacterScreenState extends State<CharacterScreen> {
                         duration: const Duration(milliseconds: 150),
                         child: IgnorePointer(
                           ignoring: !_controls,
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
+                          child: Wrap(
+                            alignment: WrapAlignment.center,
+                            spacing: 16,
+                            runSpacing: 8,
                             children: [
                               _control('设置', Icons.tune, () async {
                                 _hide?.cancel();
                                 await widget.onSettings();
                                 if (mounted) _reveal();
                               }),
-                              const SizedBox(width: 16),
+
                               _control(
                                 session.micEnabled ? '关闭麦克风' : '开启麦克风',
                                 session.micEnabled ? Icons.mic : Icons.mic_off,
@@ -197,15 +213,19 @@ class _CharacterScreenState extends State<CharacterScreen> {
                                   _reveal();
                                 },
                               ),
-                              const SizedBox(width: 16),
+
                               _control(
                                 '键盘输入',
                                 Icons.keyboard_outlined,
                                 _keyboard,
                               ),
+                              _control(
+                                '声音设置',
+                                Icons.volume_up_outlined,
+                                _audioControls,
+                              ),
                               if (session.playing ||
                                   session.status == '正在说话') ...[
-                                const SizedBox(width: 16),
                                 _control('打断', Icons.stop_rounded, () {
                                   unawaited(session.interrupt());
                                   _reveal();

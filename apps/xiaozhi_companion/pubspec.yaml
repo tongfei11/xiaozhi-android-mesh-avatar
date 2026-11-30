@@ -1,7 +1,7 @@
 name: xiaozhi_companion
 description: 沉浸式小智形象对话客户端
 publish_to: none
-version: 0.1.0+4
+version: 0.1.0+5
 environment:
   sdk: '>=3.7.0 <4.0.0'
 dependencies:

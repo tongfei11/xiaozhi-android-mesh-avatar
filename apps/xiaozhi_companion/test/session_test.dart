@@ -126,7 +126,7 @@ void main() {
           'type': 'capture',
           'pcm': Uint8List(640),
           'speech': true,
-          'rms': .1,
+          'p90': .1,
         });
       }
       await settle();
@@ -150,6 +150,7 @@ void main() {
           'pcm': Uint8List(640),
           'speech': true,
           'rms': .04,
+          'p90': .15,
         });
       }
       await settle();
@@ -242,11 +243,58 @@ void main() {
         'type': 'capture',
         'pcm': Uint8List(640),
         'speech': false,
-        'rms': .001,
+        'p90': .001,
       });
       await settle();
       expect(session.awake, false);
       expect(messages.where((m) => m['type'] == 'listen'), isEmpty);
+      await session.suspend();
+    },
+  );
+  test(
+    'idle socket close stays silent and keeps wake capture; wake reconnects once on demand',
+    () async {
+      final wake = FakeWake();
+      final session = ConversationSession(
+        codec: FakeCodec(),
+        wakeDetector: wake,
+        requestMicrophone: () async => true,
+      );
+      addTearDown(session.dispose);
+      await session.connect(profile(), '');
+      await peer!.close(1000, 'idle timeout');
+      await settle();
+      expect(session.connected, false);
+      expect(session.error, isNull);
+      expect(session.micEnabled, true);
+      await settle();
+      expect(messages.where((m) => m['type'] == 'hello').length, 1);
+      wake.detected!();
+      await settle();
+      await settle();
+      expect(session.connected, true);
+      expect(session.awake, true);
+      expect(messages.where((m) => m['type'] == 'hello').length, 2);
+      expect(nativeCalls.where((c) => c.method == 'start').length, 1);
+      await session.suspend();
+    },
+  );
+  test(
+    'text reconnects after idle close without repeated automatic retries',
+    () async {
+      final session = ConversationSession(
+        codec: FakeCodec(),
+        wakeDetector: FakeWake(),
+        requestMicrophone: () async => true,
+      );
+      addTearDown(session.dispose);
+      await session.connect(profile(), '');
+      await peer!.close(1000, 'idle');
+      await settle();
+      await session.sendText('恢复文字对话');
+      await settle();
+      expect(messages.last['text'], '恢复文字对话');
+      expect(session.error, isNull);
       await session.suspend();
     },
   );

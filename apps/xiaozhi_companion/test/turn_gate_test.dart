@@ -3,49 +3,89 @@ import 'package:xiaozhi_companion/services/turn_gate.dart';
 
 void main() {
   TurnAction frame(
-    TurnGate gate, {
+    TurnGate g,
+    int p90, {
     bool speech = true,
-    double rms = .04,
     bool playback = false,
     bool aec = true,
-  }) => gate.push(speech: speech, rms: rms, playback: playback, aec: aec);
-  test('short impulse and low-energy false VAD frames do not start speech', () {
-    final g = TurnGate();
-    for (var i = 0; i < 3; i++) {
-      expect(frame(g), TurnAction.none);
-    }
-    frame(g, speech: false, rms: .002);
-    for (var i = 0; i < 30; i++) {
-      expect(frame(g, rms: .002), TurnAction.none);
-    }
-    expect(g.active, false);
-  });
+  }) =>
+      g.push(speech: speech, level: p90 / 32768, playback: playback, aec: aec);
   test(
-    'sustained speech starts once, brief pause stays open and silence closes',
+    '1600 requires three consecutive 60ms frames, lower frame resets onset',
     () {
       final g = TurnGate();
-      for (var i = 0; i < 5; i++) {
-        expect(frame(g), TurnAction.none);
-      }
-      expect(frame(g), TurnAction.start);
-      for (var i = 0; i < 10; i++) {
-        expect(frame(g, speech: false, rms: .001), TurnAction.audio);
-      }
-      expect(frame(g), TurnAction.audio);
-      for (var i = 0; i < 34; i++) {
-        expect(frame(g, speech: false, rms: .001), TurnAction.audio);
-      }
-      expect(frame(g, speech: false, rms: .001), TurnAction.stop);
+      expect(frame(g, 1600), TurnAction.none);
+      expect(frame(g, 1600), TurnAction.none);
+      expect(frame(g, 1599), TurnAction.none);
+      expect(frame(g, 1600), TurnAction.none);
+      expect(frame(g, 1600), TurnAction.none);
+      expect(frame(g, 1600), TurnAction.start);
     },
   );
-  test('barge-in uses longer confirmation and requires echo cancellation', () {
+  test('1200 continues speech, 900ms below threshold submits one sentence', () {
     final g = TurnGate();
-    for (var i = 0; i < 50; i++) {
-      expect(frame(g, playback: true, aec: false), TurnAction.none);
+    for (var i = 0; i < 3; i++) {
+      frame(g, 1600);
     }
-    for (var i = 0; i < 12; i++) {
-      expect(frame(g, playback: true), TurnAction.none);
+    expect(frame(g, 1200), TurnAction.audio);
+    for (var i = 0; i < 14; i++) {
+      expect(frame(g, 1199), TurnAction.audio);
     }
-    expect(frame(g, playback: true), TurnAction.start);
+    expect(frame(g, 1199), TurnAction.stop);
   });
+  test('brief gap does not submit and continuation resets silence tail', () {
+    final g = TurnGate();
+    for (var i = 0; i < 3; i++) {
+      frame(g, 2000);
+    }
+    for (var i = 0; i < 10; i++) {
+      expect(frame(g, 800), TurnAction.audio);
+    }
+    expect(frame(g, 1300), TurnAction.audio);
+    for (var i = 0; i < 14; i++) {
+      expect(frame(g, 800), TurnAction.audio);
+    }
+    expect(frame(g, 800), TurnAction.stop);
+  });
+  test('measured quiet background 826 stays below gate, voice 4859 starts', () {
+    final g = TurnGate();
+    for (var i = 0; i < 100; i++) {
+      expect(frame(g, 826, speech: false), TurnAction.none);
+    }
+    expect(frame(g, 4859), TurnAction.none);
+    expect(frame(g, 4859), TurnAction.none);
+    expect(frame(g, 4859), TurnAction.start);
+  });
+  test('higher background adapts both thresholds upwards', () {
+    final g = TurnGate();
+    for (var i = 0; i < 200; i++) {
+      frame(g, 1800, speech: false);
+    }
+    expect(g.startLevel * 32768, greaterThan(3000));
+    expect(g.continuationLevel * 32768, greaterThan(2400));
+    for (var i = 0; i < 8; i++) {
+      expect(frame(g, 2000), TurnAction.none);
+    }
+  });
+  test('AEC required for voice barge-in, same three-frame confirmation', () {
+    final g = TurnGate();
+    for (var i = 0; i < 20; i++) {
+      expect(frame(g, 4859, playback: true, aec: false), TurnAction.none);
+    }
+    expect(frame(g, 4859, playback: true), TurnAction.none);
+    expect(frame(g, 4859, playback: true), TurnAction.none);
+    expect(frame(g, 4859, playback: true), TurnAction.start);
+  });
+  test(
+    'continued speech is not submitted by an unrelated thirty second timer',
+    () {
+      final g = TurnGate();
+      for (var i = 0; i < 3; i++) {
+        frame(g, 1600);
+      }
+      for (var i = 0; i < 1000; i++) {
+        expect(frame(g, 1400), TurnAction.audio);
+      }
+    },
+  );
 }

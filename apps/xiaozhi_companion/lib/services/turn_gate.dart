@@ -1,14 +1,19 @@
 enum TurnAction { none, start, audio, stop }
 
-/// Native WebRTC supplies the speech classification. This gate adds sustained
-/// onset, a noise floor and a silence tail; a single loud frame cannot interrupt.
+/// P90 of each 60ms signed PCM16 frame, normalized by 32768.
+/// WebRTC VAD is additional confirmation; every amplitude threshold uses P90.
 class TurnGate {
+  double minimumLevel = 1600 / 32768;
   bool active = false;
-  int _attack = 0, _silence = 0, _duration = 0;
+  int _attack = 0, _silence = 0;
   double _noise = .002;
+  double get startLevel =>
+      _noise * 1.8 > minimumLevel ? _noise * 1.8 : minimumLevel;
+  double get continuationLevel =>
+      _noise * 1.4 > minimumLevel * .75 ? _noise * 1.4 : minimumLevel * .75;
   TurnAction push({
     required bool speech,
-    required double rms,
+    required double level,
     required bool playback,
     required bool aec,
   }) {
@@ -17,21 +22,19 @@ class TurnGate {
       return TurnAction.none;
     }
     if (!speech && !active && !playback) {
-      _noise = (_noise * .98 + rms * .02).clamp(.001, .04);
+      _noise = (_noise * .98 + level * .02).clamp(.001, .3);
     }
     final qualified =
-        speech && rms > (_noise * (playback ? 3.5 : 2.4)).clamp(.006, .06);
+        speech && level >= (active ? continuationLevel : startLevel);
     if (!active) {
-      _attack = qualified ? _attack + 20 : 0;
-      if (_attack < (playback ? 260 : 120)) return TurnAction.none;
+      _attack = qualified ? _attack + 60 : 0;
+      if (_attack < 180) return TurnAction.none;
       active = true;
       _silence = 0;
-      _duration = 0;
       return TurnAction.start;
     }
-    _duration += 20;
-    _silence = qualified ? 0 : _silence + 20;
-    if (_silence >= 700 || _duration >= 30000) {
+    _silence = qualified ? 0 : _silence + 60;
+    if (_silence >= 900) {
       reset();
       return TurnAction.stop;
     }
@@ -42,6 +45,5 @@ class TurnGate {
     active = false;
     _attack = 0;
     _silence = 0;
-    _duration = 0;
   }
 }

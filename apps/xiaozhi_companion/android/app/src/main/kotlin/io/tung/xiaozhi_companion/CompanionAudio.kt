@@ -55,6 +55,13 @@ class CompanionAudio(context: Context, messenger: BinaryMessenger) : AutoCloseab
         methods.setMethodCallHandler { call, result ->
             try {
                 when (call.method) {
+                    "getVolume" -> result.success(mediaVolume())
+                    "setVolume" -> {
+                        val max = manager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                        manager.setStreamVolume(AudioManager.STREAM_MUSIC,
+                            (call.argument<Int>("value") ?: 0).coerceIn(0, max), 0)
+                        result.success(mediaVolume())
+                    }
                     "configure" -> { configure(call.argument<Int>("sampleRate") ?: 16000); result.success(null) }
                     "start" -> result.success(startCapture())
                     "stop" -> { stopCapture(); result.success(null) }
@@ -76,6 +83,10 @@ class CompanionAudio(context: Context, messenger: BinaryMessenger) : AutoCloseab
         clock.scheduleAtFixedRate({ tick() }, 0, 40, TimeUnit.MILLISECONDS)
     }
     private fun emit(value: Map<String, Any>) { main.post { sink?.success(value) } }
+    private fun mediaVolume(): Map<String, Any> = mapOf(
+        "value" to manager.getStreamVolume(AudioManager.STREAM_MUSIC),
+        "max" to manager.getStreamMaxVolume(AudioManager.STREAM_MUSIC),
+        "fixed" to manager.isVolumeFixed)
     private fun configure(rate: Int) {
         require(rate in listOf(8000, 12000, 16000, 24000, 48000))
         releaseOutput()
@@ -84,7 +95,7 @@ class CompanionAudio(context: Context, messenger: BinaryMessenger) : AutoCloseab
         previousSpeaker = manager.isSpeakerphoneOn
         manager.mode = AudioManager.MODE_IN_COMMUNICATION
         manager.isSpeakerphoneOn = true
-        val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+        val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
         val listener = AudioManager.OnAudioFocusChangeListener { change ->
             if (change < 0) { stopCapture(); flush(); emit(mapOf("type" to "interruption")) }
@@ -96,7 +107,7 @@ class CompanionAudio(context: Context, messenger: BinaryMessenger) : AutoCloseab
         } else {
             legacyFocus = listener
             @Suppress("DEPRECATION")
-            check(manager.requestAudioFocus(listener, AudioManager.STREAM_VOICE_CALL,
+            check(manager.requestAudioFocus(listener, AudioManager.STREAM_MUSIC,
                 AudioManager.AUDIOFOCUS_GAIN_TRANSIENT) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED)
         }
         val min = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
@@ -124,6 +135,9 @@ class CompanionAudio(context: Context, messenger: BinaryMessenger) : AutoCloseab
         capture = true
         captureThread = Thread({
             try {
+                val chunk = ByteArray(1920)
+                var chunkOffset = 0
+                var speechFrames = 0
                 while (capture) {
                     val frame = ByteArray(640)
                     var offset = 0
@@ -132,7 +146,13 @@ class CompanionAudio(context: Context, messenger: BinaryMessenger) : AutoCloseab
                         check(read > 0) { "麦克风读取失败" }; offset += read
                     }
                     if (!capture) break
-                    emit(mapOf("type" to "capture", "pcm" to frame, "speech" to vad.isSpeech(frame), "rms" to rms(frame), "generation" to generation.get()))
+                    frame.copyInto(chunk, chunkOffset); chunkOffset += frame.size
+                    if (vad.isSpeech(frame)) speechFrames++
+                    if (chunkOffset == chunk.size) {
+                        val packet = chunk.copyOf()
+                        emit(mapOf("type" to "capture", "pcm" to packet, "speech" to (speechFrames >= 2), "rms" to rms(packet), "p90" to p90(packet), "generation" to generation.get()))
+                        chunkOffset = 0; speechFrames = 0
+                    }
                 }
             } catch (_: Exception) {
                 if (capture) emit(mapOf("type" to "error", "message" to "麦克风读取失败，请重新开启"))
@@ -193,6 +213,14 @@ class CompanionAudio(context: Context, messenger: BinaryMessenger) : AutoCloseab
                 emit(mapOf("type" to "playback", "level" to (cues.firstOrNull()?.rms ?: 0.0), "playing" to playing, "generation" to generation.get()))
             } catch (_: Exception) { }
         }
+    }
+    private fun p90(bytes: ByteArray): Double {
+        if (bytes.size < 2) return 0.0
+        val amplitudes = IntArray(bytes.size / 2) { i ->
+            kotlin.math.abs(((bytes[i * 2].toInt() and 255) or (bytes[i * 2 + 1].toInt() shl 8)).toShort().toInt())
+        }
+        amplitudes.sort()
+        return amplitudes[(kotlin.math.ceil(amplitudes.size * .9).toInt() - 1).coerceAtLeast(0)] / 32768.0
     }
     private fun rms(bytes: ByteArray): Double {
         if (bytes.isEmpty()) return 0.0

@@ -1,4 +1,4 @@
-# 小智伴侣 · 0004
+# 小智伴侣 · 0005
 
 Android 7.0（API 24）及以上的 Flutter 客户端。以已确认的 HTML 原型为交互基线，参考 TOM88812/xiaozhi-android-client 的连接与 Opus 处理方式；移除 Dify 等无关服务入口。
 
@@ -11,7 +11,7 @@ Android 7.0（API 24）及以上的 Flutter 客户端。以已确认的 HTML 原
 - 离线人物渲染：内置 mesh-avatar runtime，透明角色叠在应用背景上；无需 CDN 或本地 Studio 运行。
 - 沉浸对话：轻触显示设置、麦克风和键盘图标，四秒收起；系统键盘对应全屏半透明输入层。
 - Opus 16kHz / 单声道 / 60ms 上行，按服务端 hello 支持 8/12/16/24/48kHz 单声道下行。
-- AudioRecord VOICE_COMMUNICATION，平台 AEC / NS；WebRTC VAD、280ms 预录、120ms 起句确认、260ms 播放期间打断确认、700ms 静音收尾。
+- AudioRecord VOICE_COMMUNICATION，平台 AEC / NS；WebRTC VAD、300ms 预录、P90 1600 连续三帧/180ms 起句确认、1200 续句、900ms 静音收尾。
 - 语音打断发送 abort 并清空播放；旧音频和旧播放响度事件不会继续驱动嘴型。嘴型依据 AudioTrack 播放进度的 PCM 响度，不用随机音量。
 - 后台、音频焦点被抢、切换配置时停止录音/播放。麦克风权限拒绝或音频初始化失败，仍可文字对话。
 - Token 由 Android Keystore 支持的安全存储保管；只申请网络、录音和修改音频设置权限，没有全盘文件访问权限。
@@ -55,3 +55,12 @@ Flutter analyze、协议/持久化/VAD/打断/生命周期/布局自动测试，
 0003 的形象测试遗漏 App 的 CSP 安全策略，未发现 Blob JSON 被 connect-src 拦截；现已允许本地 Blob，并让回归测试直接读取 App 的实际 CSP。形象失败会显示具体错误，便于定位设备 WebGL 问题。说话时仍由 AudioTrack 实际播放响度驱动嘴型，打断立即清零。
 
 离线模型已在本机对合成“你好小智”语音、静音以及官方模型的参考语音执行实际推理，不能代替真实设备上的远场识别率验收。模型约 4.8MB；新增多 ABI 原生推理库使通用 debug APK 较大。新版本覆盖安装保留配置。
+
+
+## 0005 当前音频行为
+
+人物页点击“声音设置”可调整系统媒体音量和收音 P90 门槛。实体音量键控制同一媒体音量。默认开句1600，连续3个60ms帧才开始；继续门槛1200，静音900ms提交；底噪更高时门槛自适应上调。设置页显示实时 P90 及实际生效的门槛。历史段落中的120ms/700ms、260ms、2000/1400等旧参数由本段取代。
+
+空闲断线后安静待唤醒，下一次唤醒或文字发送恢复连接，不循环重试。真正的对话中断线仍可见。具体实现与设备验证边界见 docs/android-0005-fix.md。
+
+0005交付按架构拆分的Release优化构建（flutter build apk --release --split-per-abi）。ARM64约58.9MB、ARM32约48.2MB、x86_64约64.2MB；仍用本机原调试签名保持覆盖安装兼容，不是商店签名发行。Gradle固定使用pubspec的versionCode，避免切换拆分包后产生ABI版本号偏移。

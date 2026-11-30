@@ -9,3 +9,5 @@ assets/seed/*.mavatar
 *.iml
 .idea/
 .metadata
+
+android/.kotlin/

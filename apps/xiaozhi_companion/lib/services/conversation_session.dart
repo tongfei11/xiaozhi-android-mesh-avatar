@@ -28,10 +28,29 @@ class ConversationSession extends ChangeNotifier {
   final AudioCodec _codec;
   final WakeDetector _wake;
   bool awake = false;
+  AgentProfile? _profile;
+  String _token = '';
+  Future<void>? _reconnecting;
+  bool _awaitingResponse = false;
+  int inputP90 = 0;
+  int _inputThreshold = 1600;
+  int get inputThreshold => _inputThreshold;
+  int get effectiveStartP90 => (_gate.startLevel * 32768).ceil();
+  int get effectiveContinueP90 => (_gate.continuationLevel * 32768).ceil();
+  void setInputThreshold(int value) {
+    _inputThreshold = value.clamp(800, 6000);
+    _gate.minimumLevel = _inputThreshold / 32768;
+    if (!_closed) notifyListeners();
+  }
+
   DateTime _lastActivity = DateTime.now();
   Duration idleTimeout = const Duration(seconds: 30);
   void wakeUp() {
-    if (!connected || !micEnabled) return;
+    if (!micEnabled || _closed || awake || connecting) return;
+    if (!connected) {
+      unawaited(_wakeAfterReconnect());
+      return;
+    }
     awake = true;
     _lastActivity = DateTime.now();
     _gate.reset();
@@ -39,6 +58,58 @@ class ConversationSession extends ChangeNotifier {
     _pcm.clear();
     _wake.reset();
     notifyListeners();
+  }
+
+  Future<void> _wakeAfterReconnect() async {
+    final owner = _owner;
+    try {
+      await _ensureConnected();
+      wakeUp();
+    } catch (_) {
+      if (!_closed && owner == _owner) reportError('连接恢复失败，请检查网络后重试');
+    }
+  }
+
+  Future<void> _ensureConnected() async {
+    if (connected) return;
+    if (_reconnecting != null) return _reconnecting!;
+    if (connecting) throw StateError('正在连接，请稍候');
+    final owner = _owner;
+    final profile = _profile;
+    if (profile == null || _closed) throw StateError('没有有效配置');
+    final socket = _socket!;
+    Future<void> restore() async {
+      connecting = true;
+      error = null;
+      notifyListeners();
+      try {
+        final oldRate = socket.sampleRate;
+        await socket.connect(profile.url, _token);
+        if (owner != _owner || _closed) throw StateError('连接已取消');
+        if (socket.sampleRate != oldRate && _audioReady) {
+          await _codec.configure(socket.sampleRate);
+          await _native.invokeMethod<void>('configure', {
+            'sampleRate': socket.sampleRate,
+          });
+          await _flush();
+        }
+        if (owner != _owner || _closed) throw StateError('连接已取消');
+        connected = true;
+      } finally {
+        if (owner == _owner && !_closed) {
+          connecting = false;
+          notifyListeners();
+        }
+      }
+    }
+
+    final future = restore();
+    _reconnecting = future;
+    try {
+      await future;
+    } finally {
+      if (_reconnecting == future) _reconnecting = null;
+    }
   }
 
   Future<void> sleep() async {
@@ -78,6 +149,8 @@ class ConversationSession extends ChangeNotifier {
   String get status =>
       connecting
           ? '正在连接'
+          : micEnabled && !awake
+          ? '说「你好小智」唤醒'
           : !connected
           ? '连接已断开'
           : _gate.active
@@ -93,6 +166,8 @@ class ConversationSession extends ChangeNotifier {
     final owner = ++_owner;
     await _release();
     if (owner != _owner || _closed) return;
+    _profile = profile;
+    _token = token;
     connecting = true;
     error = null;
     warning = null;
@@ -196,6 +271,7 @@ class ConversationSession extends ChangeNotifier {
           }
           if (j['state'] == 'stop') {
             _receiving = false;
+            _awaitingResponse = false;
           }
           notifyListeners();
         case 'llm':
@@ -207,8 +283,24 @@ class ConversationSession extends ChangeNotifier {
       }
     } else if (event.type == XiaozhiEventType.disconnected ||
         event.type == XiaozhiEventType.error) {
+      final idle =
+          _audioReady &&
+          !_gate.active &&
+          !playing &&
+          !_receiving &&
+          !_awaitingResponse;
       connected = false;
-      connecting = false;
+      if (idle) {
+        awake = false;
+        error = null;
+        _gate.reset();
+        _preRoll.clear();
+        _pcm.clear();
+        _wake.reset();
+        unawaited(_flush());
+        notifyListeners();
+        return;
+      }
       error = '连接中断，请点重试';
       unawaited(setMic(false));
       unawaited(_flush());
@@ -225,11 +317,16 @@ class ConversationSession extends ChangeNotifier {
       voiceLevel =
           playing ? ((j['level'] as num).toDouble() * 5).clamp(0, 1) : 0;
       notifyListeners();
-    } else if (j['type'] == 'capture' && connected && micEnabled) {
+    } else if (j['type'] == 'capture' && _audioReady && micEnabled) {
       if (j['generation'] != null && j['generation'] != _generation) return;
       final bytes = j['pcm'] as Uint8List;
+      final level = (j['p90'] as num? ?? 0).toDouble();
+      inputP90 = (level * 32768).round();
+      notifyListeners();
       if (!awake) {
-        _wake.feed(bytes);
+        _wake.feed(
+          level >= _gate.minimumLevel ? bytes : Uint8List(bytes.length),
+        );
         return;
       }
       if (!_gate.active &&
@@ -240,12 +337,12 @@ class ConversationSession extends ChangeNotifier {
         return;
       }
       _preRoll.addLast(bytes);
-      while (_preRoll.length > 14) {
+      while (_preRoll.length > 5) {
         _preRoll.removeFirst();
       }
       final action = _gate.push(
         speech: j['speech'] == true,
-        rms: (j['rms'] as num).toDouble(),
+        level: level,
         playback: playing || _receiving,
         aec: aec,
       );
@@ -302,7 +399,10 @@ class ConversationSession extends ChangeNotifier {
     }
     _pcm.clear();
     _preRoll.clear();
-    if (connected) _socket!.sendMessage({'type': 'listen', 'state': 'stop'});
+    if (connected) {
+      _awaitingResponse = true;
+      _socket!.sendMessage({'type': 'listen', 'state': 'stop'});
+    }
   }
 
   Future<void> setMic(bool enabled) async {
@@ -349,6 +449,7 @@ class ConversationSession extends ChangeNotifier {
     playing = false;
     _receiving = false;
     _acceptAudio = false;
+    _awaitingResponse = false;
     try {
       await _native.invokeMethod<void>('flush', {'generation': generation});
     } catch (_) {}
@@ -363,12 +464,13 @@ class ConversationSession extends ChangeNotifier {
   }
 
   Future<void> sendText(String text) async {
-    if (!connected) throw StateError('尚未连接');
+    await _ensureConnected();
     awake = true;
     _lastActivity = DateTime.now();
     if (playing || _receiving) await interrupt();
     _append('user', text);
     _socket!.sendTextRequest(text);
+    _awaitingResponse = true;
   }
 
   Future<void> _release() async {

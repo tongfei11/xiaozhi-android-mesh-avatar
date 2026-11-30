@@ -132,6 +132,9 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _session.setInputThreshold(
+      widget.store.preferences.getInt('inputP90Threshold') ?? 1600,
+    );
     widget.store.addListener(_changed);
     WidgetsBinding.instance.addPostFrameCallback((_) => _changed());
   }
@@ -224,6 +227,9 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
       profile: profile,
       server: widget.server,
       session: _session,
+      onThresholdChanged: (value) {
+        unawaited(widget.store.preferences.setInt('inputP90Threshold', value));
+      },
       onSettings: _openSettings,
       onRetry: _connect,
     );
