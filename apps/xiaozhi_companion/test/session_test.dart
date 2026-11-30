@@ -111,6 +111,29 @@ void main() {
     url: 'ws://127.0.0.1:${server.port}/xiaozhi/v1/',
   );
 
+  test('server STT and TTS sentences drive the current caption', () async {
+    final session = ConversationSession(
+      codec: FakeCodec(),
+      wakeDetector: FakeWake(),
+      requestMicrophone: () async => true,
+    );
+    addTearDown(session.dispose);
+    await session.connect(profile(), '');
+    session.wakeUp();
+    peer!.add(jsonEncode({'type': 'stt', 'text': '你叫什么名字'}));
+    await settle();
+    expect(session.currentCaption?.role, 'user');
+    expect(session.currentCaption?.text, '你叫什么名字');
+    peer!.add(
+      jsonEncode({'type': 'tts', 'state': 'sentence_start', 'text': '我是小智'}),
+    );
+    await settle();
+    expect(session.currentCaption?.role, 'assistant');
+    expect(session.currentCaption?.text, '我是小智');
+    await session.sleep();
+    expect(session.awake, false);
+  });
+
   test(
     'barge-in flushes actual audio, sends abort and listen/start, drops late audio and stale mouth levels',
     () async {

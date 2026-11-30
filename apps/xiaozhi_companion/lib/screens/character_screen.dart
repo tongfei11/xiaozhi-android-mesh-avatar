@@ -4,6 +4,7 @@ import '../models/profile.dart';
 import '../services/avatar_server.dart';
 import '../services/conversation_session.dart';
 import '../widgets/avatar_view.dart';
+import '../widgets/conversation_caption.dart';
 import 'chat_overlay.dart';
 import '../widgets/audio_controls_dialog.dart';
 
@@ -29,9 +30,11 @@ class CharacterScreen extends StatefulWidget {
 }
 
 class _CharacterScreenState extends State<CharacterScreen> {
+  final _caption = GlobalKey<ConversationCaptionState>();
   bool _controls = false;
   Timer? _hide;
   void _reveal() {
+    _caption.currentState?.reveal();
     setState(() {
       _controls = true;
     });
@@ -116,18 +119,17 @@ class _CharacterScreenState extends State<CharacterScreen> {
               return SafeArea(
                 child: Stack(
                   children: [
-                    if (session.micEnabled && !session.awake)
-                      Positioned(
-                        bottom: 88,
-                        left: 16,
-                        right: 16,
-                        child: Center(
-                          child: TextButton(
-                            onPressed: session.wakeUp,
-                            child: const Text('说「你好小智」唤醒 · 或点击开始'),
-                          ),
+                    Positioned(
+                      bottom: 20,
+                      left: 16,
+                      right: _controls ? 80 : 16,
+                      child: Center(
+                        child: ConversationCaption(
+                          key: _caption,
+                          session: widget.session,
                         ),
                       ),
+                    ),
                     if (_controls)
                       Positioned(
                         left: 20,
@@ -190,54 +192,57 @@ class _CharacterScreenState extends State<CharacterScreen> {
                         ),
                       ),
                     Positioned(
-                      bottom: 20,
-                      left: 0,
-                      right: 0,
-                      child: AnimatedOpacity(
-                        opacity: _controls ? 1 : 0,
-                        duration: const Duration(milliseconds: 150),
-                        child: IgnorePointer(
-                          ignoring: !_controls,
-                          child: Wrap(
-                            alignment: WrapAlignment.center,
-                            spacing: 16,
-                            runSpacing: 8,
-                            children: [
-                              _control('设置', Icons.tune, () async {
-                                _hide?.cancel();
-                                await widget.onSettings();
-                                if (mounted) _reveal();
-                              }),
-
-                              _control(
-                                session.micEnabled ? '关闭麦克风' : '开启麦克风',
-                                session.micEnabled ? Icons.mic : Icons.mic_off,
-                                () {
-                                  unawaited(
-                                    session.setMic(!session.micEnabled),
-                                  );
-                                  _reveal();
-                                },
-                              ),
-
-                              _control(
-                                '键盘输入',
-                                Icons.keyboard_outlined,
-                                _keyboard,
-                              ),
-                              _control(
-                                '声音设置',
-                                Icons.volume_up_outlined,
-                                _audioControls,
-                              ),
-                              if (session.playing ||
-                                  session.status == '正在说话') ...[
-                                _control('打断', Icons.stop_rounded, () {
-                                  unawaited(session.interrupt());
-                                  _reveal();
+                      top: 0,
+                      bottom: 0,
+                      right: 12,
+                      child: Center(
+                        child: AnimatedOpacity(
+                          opacity: _controls ? 1 : 0,
+                          duration: const Duration(milliseconds: 150),
+                          child: IgnorePointer(
+                            ignoring: !_controls,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              spacing: 8,
+                              children: [
+                                _control('设置', Icons.tune, () async {
+                                  _hide?.cancel();
+                                  await widget.onSettings();
+                                  if (mounted) _reveal();
                                 }),
+
+                                _control(
+                                  session.micEnabled ? '关闭麦克风' : '开启麦克风',
+                                  session.micEnabled
+                                      ? Icons.mic
+                                      : Icons.mic_off,
+                                  () {
+                                    unawaited(
+                                      session.setMic(!session.micEnabled),
+                                    );
+                                    _reveal();
+                                  },
+                                ),
+
+                                _control(
+                                  '键盘输入',
+                                  Icons.keyboard_outlined,
+                                  _keyboard,
+                                ),
+                                _control(
+                                  '声音设置',
+                                  Icons.volume_up_outlined,
+                                  _audioControls,
+                                ),
+                                if (session.playing ||
+                                    session.status == '正在说话') ...[
+                                  _control('打断', Icons.stop_rounded, () {
+                                    unawaited(session.interrupt());
+                                    _reveal();
+                                  }),
+                                ],
                               ],
-                            ],
+                            ),
                           ),
                         ),
                       ),

@@ -53,6 +53,7 @@ class ConversationSession extends ChangeNotifier {
       return;
     }
     awake = true;
+    currentCaption = null;
     _lastActivity = DateTime.now();
     _quietWakeFrames = 0;
     _gate.reset();
@@ -134,6 +135,8 @@ class ConversationSession extends ChangeNotifier {
   final _preRoll = Queue<Uint8List>();
   final _pcm = <int>[];
   final messages = <ChatLine>[];
+  ChatLine? currentCaption;
+  bool get captionBusy => _gate.active || playing;
   bool connected = false, connecting = false, micEnabled = false, aec = false;
   bool playing = false,
       _receiving = false,
@@ -229,7 +232,8 @@ class ConversationSession extends ChangeNotifier {
 
   void _append(String role, String text) {
     if (text.trim().isEmpty) return;
-    messages.add(ChatLine(role, text));
+    currentCaption = ChatLine(role, text);
+    messages.add(currentCaption!);
     if (messages.length > 100) messages.removeAt(0);
     notifyListeners();
   }
@@ -379,6 +383,7 @@ class ConversationSession extends ChangeNotifier {
             _sendPcm(frame);
           }
           _preRoll.clear();
+          currentCaption = const ChatLine('user', '正在聆听…');
           notifyListeners();
         } else if (action == TurnAction.audio) {
           _sendPcm(bytes);
@@ -419,6 +424,7 @@ class ConversationSession extends ChangeNotifier {
     }
     _pcm.clear();
     _preRoll.clear();
+    currentCaption = const ChatLine('user', '正在识别…');
     if (connected) {
       _awaitingResponse = true;
       _socket!.sendMessage({'type': 'listen', 'state': 'stop'});
@@ -495,6 +501,7 @@ class ConversationSession extends ChangeNotifier {
 
   Future<void> _release() async {
     awake = false;
+    currentCaption = null;
     connected = false;
     _audioReady = false;
     micEnabled = false;

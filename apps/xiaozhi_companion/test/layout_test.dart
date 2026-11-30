@@ -93,6 +93,18 @@ void main() {
       );
       await tester.tapAt(const Offset(240, 240));
       await tester.pumpAndSettle();
+      final toolbar =
+          [
+            '设置',
+            '开启麦克风',
+            '键盘输入',
+            '声音设置',
+          ].map((label) => tester.getCenter(find.byTooltip(label))).toList();
+      expect(toolbar.every((point) => point.dx > 400), true);
+      for (var i = 1; i < toolbar.length; i++) {
+        expect(toolbar[i].dx, toolbar.first.dx);
+        expect(toolbar[i].dy, greaterThan(toolbar[i - 1].dy));
+      }
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
       final ignore = tester.widget<IgnorePointer>(
