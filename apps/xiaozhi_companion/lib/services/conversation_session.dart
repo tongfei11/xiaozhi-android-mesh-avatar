@@ -33,6 +33,7 @@ class ConversationSession extends ChangeNotifier {
   Future<void>? _reconnecting;
   bool _awaitingResponse = false;
   int inputP90 = 0;
+  int _quietWakeFrames = 0;
   int _inputThreshold = 1600;
   int get inputThreshold => _inputThreshold;
   int get effectiveStartP90 => (_gate.startLevel * 32768).ceil();
@@ -53,6 +54,7 @@ class ConversationSession extends ChangeNotifier {
     }
     awake = true;
     _lastActivity = DateTime.now();
+    _quietWakeFrames = 0;
     _gate.reset();
     _preRoll.clear();
     _pcm.clear();
@@ -114,6 +116,7 @@ class ConversationSession extends ChangeNotifier {
 
   Future<void> sleep() async {
     awake = false;
+    _quietWakeFrames = 0;
     _gate.reset();
     _preRoll.clear();
     _pcm.clear();
@@ -260,6 +263,10 @@ class ConversationSession extends ChangeNotifier {
         case 'stt':
           _append('user', j['text'] as String? ?? '');
         case 'tts':
+          if (j['state'] == 'stop') {
+            _receiving = false;
+            _awaitingResponse = false;
+          }
           if (!awake) return;
           _lastActivity = DateTime.now();
           if (j['state'] == 'start') {
@@ -283,6 +290,10 @@ class ConversationSession extends ChangeNotifier {
       }
     } else if (event.type == XiaozhiEventType.disconnected ||
         event.type == XiaozhiEventType.error) {
+      final normalClose =
+          event.type == XiaozhiEventType.disconnected &&
+          event.data is Map &&
+          [1000, 1001].contains((event.data as Map)['code']);
       final idle =
           _audioReady &&
           !_gate.active &&
@@ -290,7 +301,7 @@ class ConversationSession extends ChangeNotifier {
           !_receiving &&
           !_awaitingResponse;
       connected = false;
-      if (idle) {
+      if (idle || normalClose) {
         awake = false;
         error = null;
         _gate.reset();
@@ -313,20 +324,29 @@ class ConversationSession extends ChangeNotifier {
     final j = raw as Map;
     if (j['type'] == 'playback') {
       if (j['generation'] != null && j['generation'] != _generation) return;
+      final previousPlaying = playing;
+      final previousLevel = voiceLevel;
       playing = j['playing'] == true;
       voiceLevel =
           playing ? ((j['level'] as num).toDouble() * 5).clamp(0, 1) : 0;
-      notifyListeners();
+      if (playing != previousPlaying ||
+          (voiceLevel - previousLevel).abs() >= .015) {
+        notifyListeners();
+      }
     } else if (j['type'] == 'capture' && _audioReady && micEnabled) {
       if (j['generation'] != null && j['generation'] != _generation) return;
       final bytes = j['pcm'] as Uint8List;
       final level = (j['p90'] as num? ?? 0).toDouble();
       inputP90 = (level * 32768).round();
-      notifyListeners();
       if (!awake) {
-        _wake.feed(
-          level >= _gate.minimumLevel ? bytes : Uint8List(bytes.length),
-        );
+        if (level >= _gate.minimumLevel) {
+          if (_quietWakeFrames > 15) _wake.reset();
+          _quietWakeFrames = 0;
+          _wake.feed(bytes);
+        } else if (++_quietWakeFrames <= 15) {
+          // Keep a 900ms trailing silence for keyword finalization, then let the model rest.
+          _wake.feed(Uint8List(bytes.length));
+        }
         return;
       }
       if (!_gate.active &&
@@ -407,11 +427,11 @@ class ConversationSession extends ChangeNotifier {
 
   Future<void> setMic(bool enabled) async {
     final owner = _owner;
-    if (enabled && (!connected || _closed || !_audioReady)) return;
+    if (enabled && (_closed || !_audioReady)) return;
     if (!enabled) {
       if (_gate.active && connected) _finishInput();
       micEnabled = false;
-      awake = false;
+      _quietWakeFrames = 0;
       _wake.reset();
       _gate.reset();
       _preRoll.clear();
@@ -421,7 +441,7 @@ class ConversationSession extends ChangeNotifier {
       } catch (_) {}
     } else {
       final granted = await _requestMicrophone();
-      if (owner != _owner || _closed || !connected) return;
+      if (owner != _owner || _closed) return;
       if (!granted) {
         warning = '未获得麦克风权限，可使用键盘对话';
         micEnabled = false;
@@ -430,7 +450,7 @@ class ConversationSession extends ChangeNotifier {
           final capabilities = await _native.invokeMapMethod<String, dynamic>(
             'start',
           );
-          if (owner != _owner || _closed || !connected) return;
+          if (owner != _owner || _closed) return;
           aec = capabilities?['aec'] == true;
           micEnabled = true;
           warning = aec ? null : '此设备未提供回声消除；播放时暂停自动打断，可点击手动打断';
@@ -496,6 +516,8 @@ class ConversationSession extends ChangeNotifier {
   Future<void> suspend() async {
     ++_owner;
     connecting = false;
+    error = null;
+    warning = null;
     await _release();
     if (!_closed) notifyListeners();
   }

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:archive/archive.dart';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -144,6 +145,38 @@ class AppStore extends ChangeNotifier {
       } catch (_) {
         /* Private seed is optional; fresh checkouts use SAF import. */
       }
+    }
+    if (preferences.getString('seedRevision') != 'pink-elf-earring-0004') {
+      try {
+        final data = await rootBundle.load('assets/seed/default.mavatar');
+        await upgradeBundledAvatar(
+          data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+        );
+        await preferences.setString('seedRevision', 'pink-elf-earring-0004');
+      } catch (_) {
+        /* Optional private seed may be absent in clean checkouts. */
+      }
+    }
+  }
+
+  /// Replace only exact legacy bundled bytes, retaining IDs and profile bindings.
+  Future<void> upgradeBundledAvatar(
+    Uint8List bytes, {
+    Set<String> legacyHashes = const {
+      '1275040bbfd8666e21c767a00a41fe5bd3f0eaee8b3cfb733633dc03a1d238aa',
+    },
+  }) async {
+    inspectAvatar(bytes);
+    for (final entry in avatars) {
+      final file = File(entry.path);
+      if (!legacyHashes.contains(
+        sha256.convert(await file.readAsBytes()).toString(),
+      )) {
+        continue;
+      }
+      final temporary = File('${entry.path}.update');
+      await temporary.writeAsBytes(bytes, flush: true);
+      await temporary.rename(entry.path);
     }
   }
 

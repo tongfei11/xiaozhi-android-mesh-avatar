@@ -57,7 +57,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
       pageBuilder: (context, _, _) => ChatOverlay(session: widget.session),
     );
     if (mounted) {
-      if (restoreMic && widget.session.connected) {
+      if (restoreMic) {
         await widget.session.setMic(true);
       }
       _reveal();
@@ -66,6 +66,9 @@ class _CharacterScreenState extends State<CharacterScreen> {
 
   Future<void> _audioControls() async {
     _hide?.cancel();
+    final restoreMic = widget.session.micEnabled;
+    await widget.session.setMic(false);
+    if (!mounted) return;
     await showDialog<void>(
       context: context,
       builder:
@@ -74,7 +77,10 @@ class _CharacterScreenState extends State<CharacterScreen> {
             onThresholdChanged: widget.onThresholdChanged,
           ),
     );
-    if (mounted) _reveal();
+    if (mounted) {
+      if (restoreMic) await widget.session.setMic(true);
+      _reveal();
+    }
   }
 
   @override

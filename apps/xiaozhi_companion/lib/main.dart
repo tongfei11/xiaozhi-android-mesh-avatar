@@ -10,6 +10,7 @@ import 'services/official_service.dart';
 import 'screens/character_screen.dart';
 import 'screens/config_screen.dart';
 import 'screens/settings_screen.dart';
+import 'widgets/avatar_view.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -51,6 +52,7 @@ class _CompanionAppState extends State<CompanionApp> {
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: '小智伴侣',
+    navigatorObservers: [avatarRouteObserver],
     locale: const Locale('zh', 'CN'),
     supportedLocales: const [Locale('zh', 'CN'), Locale('en', 'US')],
     localizationsDelegates: GlobalMaterialLocalizations.delegates,

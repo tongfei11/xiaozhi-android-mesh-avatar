@@ -2,26 +2,40 @@
 <style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}canvas{width:100%;height:100%;display:block;-webkit-tap-highlight-color:transparent}</style></head>
 <body><canvas id="avatar"></canvas><script type="module">
 import {loadMeshAvatar} from './mesh-avatar.js';
-let avatar, serial=0;
+let avatar, serial=0, frame=0, last=0, speaking=false, paused=false;
+function stopFrames(){if(frame)cancelAnimationFrame(frame);frame=0;last=0;}
+function animate(now){
+ frame=requestAnimationFrame(animate);
+ if(!avatar||document.hidden)return;
+ const period=1000/(speaking?30:20);
+ if(last&&now-last<period-.5)return;
+ const seconds=last?Math.min(.15,(now-last)/1000):1/30;
+ last=now;avatar.advance(seconds,speaking?30:20);
+}
+function startFrames(){if(avatar&&!frame&&!paused&&!document.hidden)frame=requestAnimationFrame(animate);}
+document.addEventListener('visibilitychange',()=>document.hidden?stopFrames():startFrames());
 const notify=(type,message='')=>window.AvatarHost?.postMessage(JSON.stringify({type,message}));
 window.companion={
  async load(id){
    const current=++serial;
-   avatar?.destroy();avatar=null;
+   stopFrames();avatar?.destroy();avatar=null;
    try{
-     const next=await loadMeshAvatar(document.querySelector('canvas'),`/avatar/${encodeURIComponent(id)}.mavatar`,{padTop:.035,padSide:.08});
+     const next=await loadMeshAvatar(document.querySelector('canvas'),`/avatar/${encodeURIComponent(id)}.mavatar`,{manual:true,padTop:.035,padSide:.08});
      if(current!==serial){next.destroy();return;}
-     avatar=next;avatar.setAutoIdle(true);avatar.setAutoMotion(true);notify('loaded');
+     avatar=next;avatar.setAutoIdle(true);avatar.setAutoMotion(true);startFrames();notify('loaded');
    }catch(error){notify('error',String(error?.message||error));}
  },
- voice(level,speaking,emotion){
+ voice(level,isSpeaking,emotion){
+   speaking=Boolean(isSpeaking);
    if(!avatar)return;
-   avatar.setVoiceLevel(Math.max(0,Math.min(1,level)));avatar.setSpeaking(Boolean(speaking));
+   avatar.setVoiceLevel(Math.max(0,Math.min(1,level)));avatar.setSpeaking(speaking);
    const allowed=['neutral','happy','sad','angry','surprised','surprise','relaxed'];
    avatar.setEmotion(allowed.includes(emotion)?emotion:'neutral',{playMotion:false});
  },
+ pause(){paused=true;stopFrames();},
+ resume(){paused=false;startFrames();},
  suspend(){avatar?.setVoiceLevel(0);avatar?.setSpeaking(false);},
- destroy(){serial++;avatar?.destroy();avatar=null;}
+ destroy(){serial++;stopFrames();avatar?.destroy();avatar=null;}
 };
 document.addEventListener('pointerup',()=>notify('tap'));
 window.addEventListener('error',()=>notify('error','形象渲染异常'));

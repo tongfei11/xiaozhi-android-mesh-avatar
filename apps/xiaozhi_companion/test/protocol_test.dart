@@ -69,6 +69,14 @@ void main() {
       expect(received[3], [3, 4]);
       await manager.disconnect();
       expect(manager.isConnected, false);
+      expect(
+        events.where(
+          (e) =>
+              e.type == XiaozhiEventType.disconnected ||
+              e.type == XiaozhiEventType.error,
+        ),
+        isEmpty,
+      );
     },
   );
   test(

@@ -59,15 +59,19 @@ class XiaozhiWebSocketManager {
     // Install the timeout handler before stream errors can complete the hello.
     final ready = hello.future.timeout(const Duration(seconds: 12));
     _subscription = channel.stream.listen(
-      _onMessage,
+      (value) {
+        if (_channel == channel) _onMessage(value);
+      },
       onDone: () {
+        if (_channel != channel) return;
         isConnected = false;
         if (!hello.isCompleted) {
           hello.completeError(StateError('连接关闭，未收到服务端 hello'));
         }
-        _emit(XiaozhiEventType.disconnected);
+        _emit(XiaozhiEventType.disconnected, {'code': channel.closeCode});
       },
       onError: (_) {
+        if (_channel != channel) return;
         isConnected = false;
         if (!hello.isCompleted) {
           hello.completeError(StateError('无法连接小智服务，请检查地址和认证'));
@@ -96,7 +100,7 @@ class XiaozhiWebSocketManager {
       // Observe both futures even when the TCP handshake fails first.
       if (!hello.isCompleted) hello.complete();
       await ready.catchError((_) {});
-      await disconnect();
+      if (_channel == channel) await disconnect();
       rethrow;
     }
   }
@@ -154,16 +158,18 @@ class XiaozhiWebSocketManager {
   }
 
   Future<void> disconnect() async {
+    final channel = _channel;
+    final subscription = _subscription;
+    // Invalidate before any await: late close/error callbacks are intentional.
+    _channel = null;
+    _subscription = null;
     isConnected = false;
     if (!(_hello?.isCompleted ?? true)) {
       _hello!.completeError(StateError('连接已取消'));
     }
     _hello = null;
-    await _subscription?.cancel();
-    _subscription = null;
-    final channel = _channel;
-    _channel = null;
-    await channel?.sink.close();
+    await subscription?.cancel();
+    await channel?.sink.close(1000);
     sessionId = null;
   }
 }

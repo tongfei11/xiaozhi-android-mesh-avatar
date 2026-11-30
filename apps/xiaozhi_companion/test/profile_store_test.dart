@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:archive/archive.dart';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -98,4 +99,37 @@ void main() {
       throwsA(anything),
     );
   });
+  test(
+    'updating the exact bundled avatar preserves IDs and bindings and leaves custom files alone',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final dir = await Directory.systemTemp.createTemp('seed-upgrade-');
+      addTearDown(() => dir.delete(recursive: true));
+      final old = archive(), revised = archive(illegal: 'note.json');
+      final oldFile = await File('${dir.path}/old.mavatar').writeAsBytes(old);
+      final custom = await File(
+        '${dir.path}/custom.mavatar',
+      ).writeAsBytes([9, 8]);
+      final s = AppStore(prefs, dir);
+      s.avatars.addAll([
+        AvatarEntry('original', '粉发', oldFile.path, 'preview'),
+        AvatarEntry('custom', '自定义', custom.path, 'preview'),
+      ]);
+      final p = AgentProfile.fresh().copyWith(
+        url: 'wss://example.org',
+        avatarId: 'original',
+      );
+      s.profiles.add(p);
+      s.activeId = p.id;
+      await s.upgradeBundledAvatar(
+        revised,
+        legacyHashes: {sha256.convert(old).toString()},
+      );
+      expect(await oldFile.readAsBytes(), revised);
+      expect(await custom.readAsBytes(), [9, 8]);
+      expect(s.active?.avatarId, 'original');
+      expect(s.avatars.length, 2);
+    },
+  );
 }

@@ -11,13 +11,17 @@ import 'package:xiaozhi_companion/services/conversation_session.dart';
 
 class FakeWake implements WakeDetector {
   void Function()? detected;
+  int feeds = 0;
   @override
   Future<void> configure(void Function() fn) async {
     detected = fn;
   }
 
   @override
-  void feed(Uint8List pcm) {}
+  void feed(Uint8List pcm) {
+    feeds++;
+  }
+
   @override
   void reset() {}
   @override
@@ -295,6 +299,76 @@ void main() {
       await settle();
       expect(messages.last['text'], '恢复文字对话');
       expect(session.error, isNull);
+      await session.suspend();
+    },
+  );
+  test(
+    'normal remote close during pending reply is silent, explicit suspend clears stale errors',
+    () async {
+      final session = ConversationSession(
+        codec: FakeCodec(),
+        wakeDetector: FakeWake(),
+        requestMicrophone: () async => true,
+      );
+      addTearDown(session.dispose);
+      await session.connect(profile(), '');
+      await session.sendText('主动结束');
+      await peer!.close(1000, 'normal');
+      await settle();
+      expect(session.error, isNull);
+      expect(session.awake, false);
+      session.reportError('连接中断，请点重试');
+      await session.suspend();
+      expect(session.error, isNull);
+    },
+  );
+  test('abnormal close during a reply remains visible', () async {
+    final session = ConversationSession(
+      codec: FakeCodec(),
+      wakeDetector: FakeWake(),
+      requestMicrophone: () async => true,
+    );
+    addTearDown(session.dispose);
+    await session.connect(profile(), '');
+    await session.sendText('意外断线');
+    await peer!.close(1011, 'unexpected');
+    await settle();
+    expect(session.error, contains('连接中断'));
+    await session.suspend();
+  });
+  test(
+    'quiet standby stops feeding inference; sound resumes it without network upload',
+    () async {
+      final wake = FakeWake();
+      final session = ConversationSession(
+        codec: FakeCodec(),
+        wakeDetector: wake,
+        requestMicrophone: () async => true,
+      );
+      addTearDown(session.dispose);
+      await session.connect(profile(), '');
+      var notices = 0;
+      session.addListener(() {
+        notices++;
+      });
+      for (var i = 0; i < 100; i++) {
+        await audio({
+          'type': 'capture',
+          'pcm': Uint8List(1920),
+          'p90': .001,
+          'speech': false,
+        });
+      }
+      expect(wake.feeds, 15);
+      expect(notices, 0);
+      await audio({
+        'type': 'capture',
+        'pcm': Uint8List(1920),
+        'p90': .15,
+        'speech': true,
+      });
+      expect(wake.feeds, 16);
+      expect(messages.where((m) => m['type'] == 'listen'), isEmpty);
       await session.suspend();
     },
   );

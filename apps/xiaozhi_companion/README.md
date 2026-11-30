@@ -1,4 +1,4 @@
-# 小智伴侣 · 0005
+# 小智伴侣 · 0006
 
 Android 7.0（API 24）及以上的 Flutter 客户端。以已确认的 HTML 原型为交互基线，参考 TOM88812/xiaozhi-android-client 的连接与 Opus 处理方式；移除 Dify 等无关服务入口。
 
@@ -28,13 +28,13 @@ Android 7.0（API 24）及以上的 Flutter 客户端。以已确认的 HTML 原
 node scripts/check-android-avatar.cjs /absolute/path/to/character.mavatar
 ```
 
-开发构建输出：`build/app/outputs/flutter-apk/app-debug.apk`。默认构建包括 ARM32、ARM64 和 x86_64，以兼顾实际设备及后续模拟器验证。当前使用 Flutter 3.50.1 / Dart 3.14.0、JDK 21、compile/target SDK 36、NDK 28.2；依赖由 pubspec.lock 锁定。
+默认构建输出：`build/app/outputs/flutter-apk/app-release.apk`，仅包含 ARM64。当前使用 Flutter 3.50.1 / Dart 3.14.0、JDK 21、compile/target SDK 36、NDK 28.2；依赖由 pubspec.lock 锁定。
 
 上游 Opus Android 插件声明 API 19 / compile SDK 33，与当前 NDK 和 AndroidX 不兼容。项目的 `android/build.gradle.kts` 仅对该插件在 finalizeDsl 阶段对齐 min SDK 24 和 compile SDK 36，不修改全局 pub 缓存。file_picker 10.3 仍有 Flutter 的旧 Kotlin 插件提示；当前编译已兼容，后续升级 Flutter 时需复核。
 
 ## 形象素材
 
-已完成的粉发角色 0002 作为本机私有 seed 放在 `assets/seed/default.mavatar`，首次运行自动导入形象库。此文件 Git 忽略；干净克隆不包含角色素材，可以在应用内自行导入。seed 不存在时也应能启动并进入配置。
+粉发角色耳环修正版作为本机私有 seed 放在 `assets/seed/default.mavatar`，首次运行自动导入形象库。此文件 Git 忽略；干净克隆不包含角色素材，可以在应用内自行导入。seed 不存在时也应能启动并进入配置。
 
 角色映射和连接设置保存在应用支持目录；导入后不依赖原始文件选择器授权。卸载应用会移除这些本地资料；当前没有聊天记录云同步。
 
@@ -59,8 +59,15 @@ Flutter analyze、协议/持久化/VAD/打断/生命周期/布局自动测试，
 
 ## 0005 当前音频行为
 
-人物页点击“声音设置”可调整系统媒体音量和收音 P90 门槛。实体音量键控制同一媒体音量。默认开句1600，连续3个60ms帧才开始；继续门槛1200，静音900ms提交；底噪更高时门槛自适应上调。设置页显示实时 P90 及实际生效的门槛。历史段落中的120ms/700ms、260ms、2000/1400等旧参数由本段取代。
+人物页点击“声音设置”可调整系统媒体音量和收音 P90 门槛。实体音量键控制同一媒体音量。默认开句1600，连续3个60ms帧才开始；继续门槛1200，静音900ms提交；底噪更高时门槛自适应上调。从0006起声音设置暂停检测，显示最近 P90 及实际生效的门槛。历史段落中的120ms/700ms、260ms、2000/1400等旧参数由本段取代。
 
 空闲断线后安静待唤醒，下一次唤醒或文字发送恢复连接，不循环重试。真正的对话中断线仍可见。具体实现与设备验证边界见 docs/android-0005-fix.md。
 
 0005交付按架构拆分的Release优化构建（flutter build apk --release --split-per-abi）。ARM64约58.9MB、ARM32约48.2MB、x86_64约64.2MB；仍用本机原调试签名保持覆盖安装兼容，不是商店签名发行。Gradle固定使用pubspec的versionCode，避免切换拆分包后产生ABI版本号偏移。
+
+
+## 0006 当前行为
+
+主动断开和正常关闭不再显示“连接中断”，异常对话断线仍提示。内置粉发角色自动迁移到耳环修正版，不需重新绑定或导入；自定义素材不覆盖。人物待机动作保留，待机20fps/说话30fps；非人物页暂停检测，安静时暂停唤醒推理。声音设置中的P90为最近采样值。
+
+从本版起只构建ARM64：脚本默认Release+android-arm64，Gradle也只打包arm64-v8a。本版未做真实电量消耗对比测试。详细原因、迁移与验证见 docs/android-0006-fix.md。

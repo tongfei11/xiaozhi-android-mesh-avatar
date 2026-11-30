@@ -10,6 +10,16 @@ import 'package:xiaozhi_companion/services/app_store.dart';
 import 'package:xiaozhi_companion/services/avatar_server.dart';
 import 'package:xiaozhi_companion/services/conversation_session.dart';
 
+class VisibilitySession extends ConversationSession {
+  final changes = <bool>[];
+  @override
+  Future<void> setMic(bool enabled) async {
+    changes.add(enabled);
+    micEnabled = enabled;
+    notifyListeners();
+  }
+}
+
 void main() {
   Future<AppStore> store() async {
     SharedPreferences.setMockInitialValues({'seedImported': true});
@@ -101,6 +111,51 @@ void main() {
       expect(find.text('文字对话'), findsOneWidget);
       expect(find.byType(TextField), findsOneWidget);
       expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+  testWidgets(
+    'sound settings pause detection and restore local standby even with a closed socket',
+    (tester) async {
+      final s = await store();
+      final session = VisibilitySession()..micEnabled = true;
+      addTearDown(session.dispose);
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+            const MethodChannel('xiaozhi/audio'),
+            (call) async =>
+                call.method == 'getVolume' ? {'value': 4, 'max': 10} : null,
+          );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CharacterScreen(
+            profile: AgentProfile.fresh().copyWith(
+              url: 'wss://example.org',
+              avatarId: 'a',
+            ),
+            server: AvatarServer(s),
+            session: session,
+            onSettings: () async {},
+            onRetry: () async {},
+            avatarBuilder:
+                (tap) => GestureDetector(
+                  onTap: tap,
+                  behavior: HitTestBehavior.opaque,
+                  child: const ColoredBox(color: Colors.grey),
+                ),
+          ),
+        ),
+      );
+      await tester.tapAt(const Offset(200, 200));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('声音设置'));
+      await tester.pumpAndSettle();
+      expect(session.changes.last, false);
+      expect(session.micEnabled, false);
+      await tester.tap(find.text('完成'));
+      await tester.pumpAndSettle();
+      expect(session.changes.last, true);
+      expect(session.micEnabled, true);
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );

@@ -16,6 +16,7 @@ import io.flutter.plugin.common.MethodChannel
 import java.util.ArrayDeque
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.sqrt
 
@@ -42,6 +43,8 @@ class CompanionAudio(context: Context, messenger: BinaryMessenger) : AutoCloseab
     private data class Cue(val end: Long, val rms: Double)
     private val cues = ArrayDeque<Cue>()
     private var written = 0L
+    private var lastPlaying = false
+    private var meterTask: ScheduledFuture<*>? = null
     private var focus: AudioFocusRequest? = null
     private var legacyFocus: AudioManager.OnAudioFocusChangeListener? = null
     private var previousMode = manager.mode
@@ -80,7 +83,6 @@ class CompanionAudio(context: Context, messenger: BinaryMessenger) : AutoCloseab
                 result.error("audio", e.message ?: "音频设备不可用", null)
             }
         }
-        clock.scheduleAtFixedRate({ tick() }, 0, 40, TimeUnit.MILLISECONDS)
     }
     private fun emit(value: Map<String, Any>) { main.post { sink?.success(value) } }
     private fun mediaVolume(): Map<String, Any> = mapOf(
@@ -171,6 +173,9 @@ class CompanionAudio(context: Context, messenger: BinaryMessenger) : AutoCloseab
         if (epoch != generation.get()) return
         check(pendingSamples.get() + bytes.size / 2 <= sampleRate * 5) { "播放缓冲过长，请重试" }
         pendingSamples.addAndGet(bytes.size / 2)
+        synchronized(lock) {
+            if (meterTask == null) meterTask = clock.scheduleAtFixedRate({ tick() }, 0, 40, TimeUnit.MILLISECONDS)
+        }
         playback.execute {
             try {
                 if (epoch != generation.get()) return@execute
@@ -198,7 +203,8 @@ class CompanionAudio(context: Context, messenger: BinaryMessenger) : AutoCloseab
         generation.set(epoch ?: generation.get() + 1)
         synchronized(lock) {
             try { track?.pause(); track?.flush(); track?.play() } catch (_: Exception) { }
-            cues.clear(); written = 0
+            cues.clear(); written = 0; lastPlaying = false
+            meterTask?.cancel(false); meterTask = null
         }
         emit(mapOf("type" to "playback", "level" to 0.0, "playing" to false, "generation" to generation.get()))
     }
@@ -210,6 +216,11 @@ class CompanionAudio(context: Context, messenger: BinaryMessenger) : AutoCloseab
                 val head = output.playbackHeadPosition.toLong() and 0xffffffffL
                 while (cues.isNotEmpty() && cues.first.end <= head) cues.removeFirst()
                 val playing = cues.isNotEmpty() || pendingSamples.get() > 0
+                if (!playing) {
+                    meterTask?.cancel(false); meterTask = null
+                    if (!lastPlaying) return
+                }
+                lastPlaying = playing
                 emit(mapOf("type" to "playback", "level" to (cues.firstOrNull()?.rms ?: 0.0), "playing" to playing, "generation" to generation.get()))
             } catch (_: Exception) { }
         }

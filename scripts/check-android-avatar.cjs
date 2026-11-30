@@ -34,7 +34,12 @@ async function main() {
       outbound.push(url); return route.abort();
     });
     await page.exposeFunction('avatarMessage', text => messages.push(JSON.parse(text)));
-    await page.addInitScript(() => { window.AvatarHost = { postMessage: text => window.avatarMessage(text) }; });
+    await page.addInitScript(() => {
+      window.AvatarHost = { postMessage: text => window.avatarMessage(text) };
+      window.avatarFrames = 0;
+      const request = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = callback => request(time => { window.avatarFrames++; callback(time); });
+    });
     await page.goto(origin);
     await page.waitForFunction(() => Boolean(window.companion));
     await page.evaluate(() => window.companion.load('test'));
@@ -46,10 +51,20 @@ async function main() {
       const canvas = await page.locator('canvas').boundingBox();
       assert.equal(canvas.width,size[0]); assert.equal(canvas.height,size[1]);
     }
-    await page.evaluate(() => { window.companion.voice(0,false,'neutral'); window.companion.destroy(); });
+    await page.evaluate(() => { window.companion.voice(0,false,'neutral'); window.companion.pause(); });
+    const pausedFrames = await page.evaluate(() => window.avatarFrames);
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await page.waitForTimeout(180);
+    assert.equal(await page.evaluate(() => window.avatarFrames), pausedFrames, 'covered page stays paused');
+    await page.evaluate(() => window.companion.resume());
+    await page.waitForFunction(count => window.avatarFrames > count, pausedFrames);
+    await page.evaluate(() => window.companion.destroy());
+    const stoppedFrames = await page.evaluate(() => window.avatarFrames);
+    await page.waitForTimeout(120);
+    assert.equal(await page.evaluate(() => window.avatarFrames), stoppedFrames, 'destroyed avatar stops its clock');
     assert.deepEqual(errors, []); assert.deepEqual(outbound, []);
     assert(!messages.some(m => m.type === 'error'), JSON.stringify(messages));
-    console.log('Offline Android viewer: local .mavatar, 1:1 / phone / tablet, mouth drive and teardown passed. No external requests.');
+    console.log('Offline Android viewer: local .mavatar, 1:1 / phone / tablet, mouth drive, idle pause/resume and teardown passed. No external requests.');
   } finally { await browser.close(); await new Promise(resolve => server.close(resolve)); }
 }
 main().catch(e => { console.error(e); process.exitCode=1; });

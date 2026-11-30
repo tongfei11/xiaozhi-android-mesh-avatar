@@ -5,6 +5,8 @@ import 'package:webview_flutter/webview_flutter.dart';
 import '../services/avatar_server.dart';
 import '../services/conversation_session.dart';
 
+final avatarRouteObserver = RouteObserver<PageRoute<dynamic>>();
+
 class AvatarView extends StatefulWidget {
   const AvatarView({
     super.key,
@@ -21,13 +23,67 @@ class AvatarView extends StatefulWidget {
   State<AvatarView> createState() => _AvatarViewState();
 }
 
-class _AvatarViewState extends State<AvatarView> {
+class _AvatarViewState extends State<AvatarView>
+    with RouteAware, WidgetsBindingObserver {
+  bool _routeVisible = true, _foreground = true;
+  PageRoute<dynamic>? _route;
+  void _visibility() {
+    if (!_ready || !mounted) return;
+    unawaited(
+      _controller
+          .runJavaScript(
+            (_routeVisible && _foreground)
+                ? 'window.companion.resume()'
+                : 'window.companion.pause()',
+          )
+          .catchError((Object _) {}),
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route is PageRoute<dynamic> && route != _route) {
+      avatarRouteObserver.unsubscribe(this);
+      _route = route;
+      avatarRouteObserver.subscribe(this, route);
+    }
+  }
+
+  @override
+  void didPushNext() {
+    _routeVisible = false;
+    _visibility();
+  }
+
+  @override
+  void didPopNext() {
+    _routeVisible = true;
+    _visibility();
+    _voice();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _foreground = true;
+      _visibility();
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      _foreground = false;
+      _visibility();
+    }
+  }
+
   late final WebViewController _controller;
   bool _ready = false, _loaded = false;
   String? _error;
+  String? _lastVoice;
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _controller =
         WebViewController()
           ..setJavaScriptMode(JavaScriptMode.unrestricted)
@@ -56,6 +112,7 @@ class _AvatarViewState extends State<AvatarView> {
                   _loaded = true;
                   _error = null;
                 });
+                _visibility();
                 _voice();
               }
               if (j['type'] == 'error') {
@@ -73,6 +130,7 @@ class _AvatarViewState extends State<AvatarView> {
 
   void _load() {
     if (!_ready) return;
+    _lastVoice = null;
     unawaited(
       _controller.runJavaScript(
         'window.companion.load(${jsonEncode(widget.avatarId)})',
@@ -81,8 +139,12 @@ class _AvatarViewState extends State<AvatarView> {
   }
 
   void _voice() {
-    if (!_loaded || !mounted) return;
+    if (!_loaded || !mounted || !_routeVisible || !_foreground) return;
     final s = widget.session;
+    final voice =
+        '${s.voiceLevel.toStringAsFixed(2)},${s.playing},${jsonEncode(s.emotion)}';
+    if (voice == _lastVoice) return;
+    _lastVoice = voice;
     unawaited(
       _controller
           .runJavaScript(
@@ -104,6 +166,8 @@ class _AvatarViewState extends State<AvatarView> {
 
   @override
   void dispose() {
+    avatarRouteObserver.unsubscribe(this);
+    WidgetsBinding.instance.removeObserver(this);
     widget.session.removeListener(_voice);
     unawaited(
       _controller
