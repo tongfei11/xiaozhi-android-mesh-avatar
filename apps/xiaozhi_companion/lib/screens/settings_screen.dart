@@ -138,9 +138,18 @@ class SettingsScreen extends StatelessWidget {
                     style: TextStyle(fontSize: 12, color: Color(0xff666b69)),
                   ),
                   const SizedBox(height: 16),
-              ListTile(contentPadding: EdgeInsets.zero, title: const Text('开源许可'),
-                subtitle: const Text('小智伴侣 · 0.1.0 (0003)'), trailing: const Icon(Icons.chevron_right),
-                onTap: () => showLicensePage(context: context, applicationName: '小智伴侣', applicationVersion: '0.1.0 (0003)')),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('开源许可'),
+                    subtitle: const Text('小智伴侣 · 0.1.0 (0004)'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap:
+                        () => showLicensePage(
+                          context: context,
+                          applicationName: '小智伴侣',
+                          applicationVersion: '0.1.0 (0004)',
+                        ),
+                  ),
                 ],
               ),
             ),

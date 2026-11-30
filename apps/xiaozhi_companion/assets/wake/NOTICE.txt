@@ -1,0 +1,4 @@
+Offline Chinese keyword spotting model: sherpa-onnx-kws-zipformer-wenetspeech-3.3M-2024-01-01, epoch-12 int8.
+Source: https://github.com/k2-fsa/sherpa-onnx/releases/tag/kws-models
+Documentation: https://k2-fsa.github.io/sherpa/onnx/kws/index.html
+Runtime: sherpa_onnx 2.0.3 (Apache-2.0). Custom keyword: 你好小智.

@@ -9,11 +9,14 @@ async function main() {
   const root = path.resolve(__dirname, '../apps/xiaozhi_companion');
   const avatarPath = process.argv[2] || path.join(root, 'assets/seed/default.mavatar');
   const avatar = await fs.readFile(avatarPath);
+  const serverSource = await fs.readFile(path.join(root, 'lib/services/avatar_server.dart'), 'utf8');
+  const csp = serverSource.match(/"(default-src [^"]+)"/)[1];
   const server = http.createServer(async (req, res) => {
     try {
       if (req.url === '/avatar/test.mavatar') { res.end(avatar); return; }
       const file = req.url === '/' ? 'index.html' : req.url === '/mesh-avatar.js' ? 'mesh-avatar.js' : null;
       if (!file) { res.writeHead(404); res.end(); return; }
+      res.setHeader('Content-Security-Policy', csp);
       res.setHeader('Content-Type', file.endsWith('.js') ? 'application/javascript' : 'text/html');
       res.end(await fs.readFile(path.join(root, 'assets/viewer', file)));
     } catch (_) { res.writeHead(500); res.end(); }

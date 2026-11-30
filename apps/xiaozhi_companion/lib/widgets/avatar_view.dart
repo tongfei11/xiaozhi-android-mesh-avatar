@@ -60,7 +60,9 @@ class _AvatarViewState extends State<AvatarView> {
               }
               if (j['type'] == 'error') {
                 setState(() {
-                  _error = '形象无法显示，请重新导入或更换形象';
+                  final detail = (j['message'] as String? ?? '未知错误');
+                  _error =
+                      '形象加载失败：${detail.length > 180 ? detail.substring(0, 180) : detail}';
                 });
               }
             },

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../models/profile.dart';
 import 'audio_codec.dart';
+import 'wake_detector.dart';
 import 'turn_gate.dart';
 import 'xiaozhi_websocket_manager.dart';
 
@@ -18,11 +19,37 @@ class ConversationSession extends ChangeNotifier {
   ConversationSession({
     AudioCodec? codec,
     Future<bool> Function()? requestMicrophone,
+    WakeDetector? wakeDetector,
   }) : _codec = codec ?? OpusAudioCodec(),
+       _wake = wakeDetector ?? OfflineWakeDetector(),
        _requestMicrophone =
            requestMicrophone ??
            (() async => (await Permission.microphone.request()).isGranted);
   final AudioCodec _codec;
+  final WakeDetector _wake;
+  bool awake = false;
+  DateTime _lastActivity = DateTime.now();
+  Duration idleTimeout = const Duration(seconds: 30);
+  void wakeUp() {
+    if (!connected || !micEnabled) return;
+    awake = true;
+    _lastActivity = DateTime.now();
+    _gate.reset();
+    _preRoll.clear();
+    _pcm.clear();
+    _wake.reset();
+    notifyListeners();
+  }
+
+  Future<void> sleep() async {
+    awake = false;
+    _gate.reset();
+    _preRoll.clear();
+    _pcm.clear();
+    _wake.reset();
+    await interrupt();
+  }
+
   final Future<bool> Function() _requestMicrophone;
   bool _audioReady = false;
   static const _native = MethodChannel('xiaozhi/audio');
@@ -58,7 +85,9 @@ class ConversationSession extends ChangeNotifier {
           : playing || _receiving
           ? '正在说话'
           : micEnabled
-          ? '可以说话了'
+          ? awake
+              ? '已唤醒，可以说话了'
+              : '说「你好小智」唤醒'
           : '麦克风已关闭';
   Future<void> connect(AgentProfile profile, String token) async {
     final owner = ++_owner;
@@ -87,6 +116,7 @@ class ConversationSession extends ChangeNotifier {
       connecting = false;
       try {
         await _codec.configure(socket.sampleRate);
+        await _wake.configure(wakeUp);
         if (owner != _owner || _closed) return;
         _audio = _events.receiveBroadcastStream().listen(
           _audioEvent,
@@ -155,6 +185,8 @@ class ConversationSession extends ChangeNotifier {
         case 'stt':
           _append('user', j['text'] as String? ?? '');
         case 'tts':
+          if (!awake) return;
+          _lastActivity = DateTime.now();
           if (j['state'] == 'start') {
             _receiving = true;
             _acceptAudio = true;
@@ -196,6 +228,17 @@ class ConversationSession extends ChangeNotifier {
     } else if (j['type'] == 'capture' && connected && micEnabled) {
       if (j['generation'] != null && j['generation'] != _generation) return;
       final bytes = j['pcm'] as Uint8List;
+      if (!awake) {
+        _wake.feed(bytes);
+        return;
+      }
+      if (!_gate.active &&
+          !playing &&
+          !_receiving &&
+          DateTime.now().difference(_lastActivity) > idleTimeout) {
+        unawaited(sleep());
+        return;
+      }
       _preRoll.addLast(bytes);
       while (_preRoll.length > 14) {
         _preRoll.removeFirst();
@@ -206,6 +249,7 @@ class ConversationSession extends ChangeNotifier {
         playback: playing || _receiving,
         aec: aec,
       );
+      if (_gate.active) _lastActivity = DateTime.now();
       try {
         if (action == TurnAction.start) {
           if (playing || _receiving) unawaited(interrupt());
@@ -267,6 +311,8 @@ class ConversationSession extends ChangeNotifier {
     if (!enabled) {
       if (_gate.active && connected) _finishInput();
       micEnabled = false;
+      awake = false;
+      _wake.reset();
       _gate.reset();
       _preRoll.clear();
       _pcm.clear();
@@ -318,12 +364,15 @@ class ConversationSession extends ChangeNotifier {
 
   Future<void> sendText(String text) async {
     if (!connected) throw StateError('尚未连接');
+    awake = true;
+    _lastActivity = DateTime.now();
     if (playing || _receiving) await interrupt();
     _append('user', text);
     _socket!.sendTextRequest(text);
   }
 
   Future<void> _release() async {
+    awake = false;
     connected = false;
     _audioReady = false;
     micEnabled = false;
@@ -339,6 +388,7 @@ class ConversationSession extends ChangeNotifier {
       await _native.invokeMethod<void>('release');
     } catch (_) {}
     _codec.close();
+    await _wake.close();
   }
 
   Future<void> suspend() async {

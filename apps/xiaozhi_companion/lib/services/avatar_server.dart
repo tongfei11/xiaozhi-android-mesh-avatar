@@ -54,7 +54,7 @@ class AvatarServer {
         );
         request.response.headers.set(
           'Content-Security-Policy',
-          "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'self'; worker-src blob:",
+          "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'self' blob:; worker-src blob:",
         );
         final data = await rootBundle.load('assets/viewer/$name');
         request.response.add(

@@ -94,18 +94,32 @@ class _CharacterScreenState extends State<CharacterScreen> {
               return SafeArea(
                 child: Stack(
                   children: [
+                    if (session.connected &&
+                        session.micEnabled &&
+                        !session.awake)
+                      Positioned(
+                        bottom: 88,
+                        left: 16,
+                        right: 16,
+                        child: Center(
+                          child: TextButton(
+                            onPressed: session.wakeUp,
+                            child: const Text('说「你好小智」唤醒 · 或点击开始'),
+                          ),
+                        ),
+                      ),
                     if (_controls)
                       Positioned(
                         left: 20,
-                right: 20,
+                        right: 20,
                         top: 12,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
                               widget.profile.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 fontWeight: FontWeight.w600,
                                 fontSize: 18,

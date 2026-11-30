@@ -6,7 +6,23 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xiaozhi_companion/models/profile.dart';
 import 'package:xiaozhi_companion/services/audio_codec.dart';
+import 'package:xiaozhi_companion/services/wake_detector.dart';
 import 'package:xiaozhi_companion/services/conversation_session.dart';
+
+class FakeWake implements WakeDetector {
+  void Function()? detected;
+  @override
+  Future<void> configure(void Function() fn) async {
+    detected = fn;
+  }
+
+  @override
+  void feed(Uint8List pcm) {}
+  @override
+  void reset() {}
+  @override
+  Future<void> close() async {}
+}
 
 class FakeCodec implements AudioCodec {
   final frames = <Int16List>[];
@@ -95,13 +111,27 @@ void main() {
     'barge-in flushes actual audio, sends abort and listen/start, drops late audio and stale mouth levels',
     () async {
       final codec = FakeCodec();
+      final wake = FakeWake();
       final session = ConversationSession(
         codec: codec,
+        wakeDetector: wake,
         requestMicrophone: () async => true,
       );
       addTearDown(session.dispose);
       await session.connect(profile(), '');
       expect(session.connected && session.micEnabled, true);
+      expect(session.awake, false);
+      for (var i = 0; i < 30; i++) {
+        await audio({
+          'type': 'capture',
+          'pcm': Uint8List(640),
+          'speech': true,
+          'rms': .1,
+        });
+      }
+      await settle();
+      expect(messages.where((m) => m['type'] == 'listen'), isEmpty);
+      wake.detected!();
       peer!.add(jsonEncode({'type': 'tts', 'state': 'start'}));
       peer!.add([1, 2]);
       await settle();
@@ -154,6 +184,7 @@ void main() {
       final permission = Completer<bool>();
       final session = ConversationSession(
         codec: FakeCodec(),
+        wakeDetector: FakeWake(),
         requestMicrophone: () => permission.future,
       );
       addTearDown(session.dispose);
@@ -180,6 +211,7 @@ void main() {
       });
       final session = ConversationSession(
         codec: FakeCodec(),
+        wakeDetector: FakeWake(),
         requestMicrophone: () async => true,
       );
       addTearDown(session.dispose);
@@ -189,6 +221,32 @@ void main() {
       await session.sendText('你好');
       await settle();
       expect(messages.last['text'], '你好');
+      await session.suspend();
+    },
+  );
+  test(
+    'idle conversation returns to local wake standby without uploading speech',
+    () async {
+      final wake = FakeWake();
+      final session = ConversationSession(
+        codec: FakeCodec(),
+        wakeDetector: wake,
+        requestMicrophone: () async => true,
+      );
+      addTearDown(session.dispose);
+      await session.connect(profile(), '');
+      wake.detected!();
+      expect(session.awake, true);
+      session.idleTimeout = Duration.zero;
+      await audio({
+        'type': 'capture',
+        'pcm': Uint8List(640),
+        'speech': false,
+        'rms': .001,
+      });
+      await settle();
+      expect(session.awake, false);
+      expect(messages.where((m) => m['type'] == 'listen'), isEmpty);
       await session.suspend();
     },
   );
