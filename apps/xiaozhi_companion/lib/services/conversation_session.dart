@@ -9,6 +9,7 @@ import 'audio_codec.dart';
 import 'wake_detector.dart';
 import 'turn_gate.dart';
 import 'xiaozhi_websocket_manager.dart';
+import 'official_service.dart';
 
 class ChatLine {
   const ChatLine(this.role, this.text);
@@ -188,7 +189,21 @@ class ConversationSession extends ChangeNotifier {
       if (owner == _owner && !_closed) _handle(e);
     });
     try {
-      await socket.connect(profile.url, token);
+      var targetUrl = profile.url;
+      var targetToken = token;
+      if (profile.otaUrl.isNotEmpty) {
+        final ota = OfficialService();
+        try {
+          final config = await ota.query(profile);
+          if (!config.bound) throw StateError('设备尚未绑定，请返回配置页完成后台添加');
+          targetUrl = config.url!;
+          targetToken = config.token;
+        } finally {
+          ota.close();
+        }
+      }
+      if (owner != _owner || _closed) return;
+      await socket.connect(targetUrl, targetToken);
       if (owner != _owner || _closed) {
         await socket.disconnect();
         return;

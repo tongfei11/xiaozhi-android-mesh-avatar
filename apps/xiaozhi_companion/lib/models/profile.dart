@@ -10,6 +10,7 @@ class AgentProfile {
     required this.deviceId,
     required this.clientId,
     this.url = '',
+    this.otaUrl = '',
     this.avatarId,
     this.officialBound = false,
   });
@@ -26,7 +27,7 @@ class AgentProfile {
       clientId: const Uuid().v4(),
     );
   }
-  final String id, name, deviceId, clientId, url;
+  final String id, name, deviceId, clientId, url, otaUrl;
   final ServerKind kind;
   final String? avatarId;
   final bool officialBound;
@@ -52,6 +53,7 @@ class AgentProfile {
     ServerKind? kind,
     String? deviceId,
     String? url,
+    String? otaUrl,
     String? avatarId,
     bool? officialBound,
   }) => AgentProfile(
@@ -61,6 +63,7 @@ class AgentProfile {
     deviceId: deviceId ?? this.deviceId,
     clientId: clientId,
     url: url ?? this.url,
+    otaUrl: otaUrl ?? this.otaUrl,
     avatarId: avatarId ?? this.avatarId,
     officialBound: officialBound ?? this.officialBound,
   );
@@ -72,6 +75,7 @@ class AgentProfile {
     'deviceId': deviceId,
     'clientId': clientId,
     'url': url,
+    'otaUrl': otaUrl,
     'avatarId': avatarId,
     'officialBound': officialBound,
   };
@@ -82,6 +86,7 @@ class AgentProfile {
     deviceId: j['deviceId'] as String,
     clientId: j['clientId'] as String,
     url: j['url'] as String,
+    otaUrl: j['otaUrl'] as String? ?? '',
     avatarId: j['avatarId'] as String?,
     officialBound: j['officialBound'] == true,
   );

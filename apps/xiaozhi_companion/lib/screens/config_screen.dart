@@ -14,7 +14,9 @@ class ConfigScreen extends StatefulWidget {
     this.profile,
     this.onSaved,
     this.connectionFactory,
+    this.otaService,
   });
+  final OfficialService? otaService;
   final AppStore store;
   final AgentProfile? profile;
   final VoidCallback? onSaved;
@@ -25,8 +27,9 @@ class ConfigScreen extends StatefulWidget {
 
 class _ConfigScreenState extends State<ConfigScreen> {
   late AgentProfile _draft;
-  late final TextEditingController _name, _url, _mac, _token;
-  final _official = OfficialService();
+  late final TextEditingController _name, _url, _mac, _token, _ota;
+  late final OfficialService _official;
+  bool _direct = false;
   XiaozhiWebSocketManager? _probe;
   BindingResult? _binding;
   String? _error;
@@ -34,10 +37,16 @@ class _ConfigScreenState extends State<ConfigScreen> {
   @override
   void initState() {
     super.initState();
+    _official = widget.otaService ?? OfficialService();
     _draft = widget.profile ?? AgentProfile.fresh();
     if (_draft.avatarId == null && widget.store.avatars.isNotEmpty) {
       _draft = _draft.copyWith(avatarId: widget.store.avatars.first.id);
     }
+    _direct =
+        widget.profile != null &&
+        _draft.kind == ServerKind.custom &&
+        _draft.otaUrl.isEmpty;
+    _ota = TextEditingController(text: _draft.otaUrl);
     _name = TextEditingController(text: _draft.name);
     _url = TextEditingController(text: _draft.url);
     _mac = TextEditingController(text: _draft.deviceId);
@@ -69,6 +78,7 @@ class _ConfigScreenState extends State<ConfigScreen> {
   void dispose() {
     _probe?.disconnect();
     _official.close();
+    _ota.dispose();
     _name.dispose();
     _url.dispose();
     _mac.dispose();
@@ -76,37 +86,66 @@ class _ConfigScreenState extends State<ConfigScreen> {
     super.dispose();
   }
 
+  bool get _usesOta => _draft.kind == ServerKind.official || !_direct;
+
+  void _invalidateBinding(String _) {
+    setState(() {
+      _binding = null;
+      _url.clear();
+      _token.clear();
+      _draft = _draft.copyWith(officialBound: false, url: '');
+      _error = null;
+    });
+  }
+
+  Future<BindingResult> _queryBinding() async {
+    final profile = _draft.copyWith(
+      deviceId: _mac.text.trim(),
+      otaUrl: _draft.kind == ServerKind.custom ? _ota.text.trim() : '',
+    );
+    if (!RegExp(
+      r'^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$',
+    ).hasMatch(profile.deviceId)) {
+      throw const FormatException('设备 MAC 格式不正确');
+    }
+    if (profile.kind == ServerKind.custom && profile.otaUrl.isEmpty) {
+      throw const FormatException('请填写 OTA 地址');
+    }
+    final result = await _official.query(profile);
+    if (!mounted) throw StateError('配置页已关闭');
+    setState(() {
+      _binding = result;
+      _url.text = result.bound ? result.url! : '';
+      _token.text = result.bound ? result.token : '';
+      _draft = profile.copyWith(url: _url.text, officialBound: result.bound);
+    });
+    return result;
+  }
+
+  String _failure(Object e) =>
+      e is FormatException
+          ? e.message
+          : e is StateError
+          ? e.message.toString()
+          : '服务连接失败，请检查网络和地址后重试';
+
   Future<void> _pair() async {
+    if (_busy) return;
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      if (_binding?.challenge != null) {
-        final bound = await _official.activate(_draft);
-        if (!bound) {
-          if (mounted) {
-            setState(() {
-              _error = '仍在等待绑定，请在 xiaozhi.me 的目标智能体中添加设备';
-            });
-          }
-          return;
-        }
+      // Self-hosted servers support both binding paths through a fresh OTA query.
+      // Official activation keeps its existing challenge acknowledgement.
+      if (_draft.kind == ServerKind.official && _binding?.challenge != null) {
+        await _official.activate(_draft);
       }
-      final result = await _official.query(_draft);
-      if (!mounted) return;
-      setState(() {
-        _binding = result;
-        if (result.bound) {
-          _url.text = result.url!;
-          _token.text = result.token;
-          _draft = _draft.copyWith(url: result.url, officialBound: true);
-        }
-      });
-    } catch (_) {
+      await _queryBinding();
+    } catch (e) {
       if (mounted) {
         setState(() {
-          _error = '官方服务暂时不可用或不接受此设备，请稍后重试';
+          _error = _failure(e);
         });
       }
     } finally {
@@ -125,14 +164,24 @@ class _ConfigScreenState extends State<ConfigScreen> {
       _error = null;
     });
     try {
+      if (_usesOta) {
+        final result = await _queryBinding();
+        if (!result.bound) throw StateError('设备尚未绑定，请在后台使用验证码或 MAC 添加后检查绑定');
+      }
       final profile = _draft.copyWith(
         name: _name.text.trim(),
         url: _url.text.trim(),
         deviceId: _mac.text.trim(),
+        otaUrl:
+            _usesOta && _draft.kind == ServerKind.custom
+                ? _ota.text.trim()
+                : '',
       );
       final token = _token.text.trim();
       final invalid = profile.validationError;
-      if (invalid != null) throw FormatException(invalid);
+      if (invalid != null) {
+        throw FormatException(invalid);
+      }
       if (widget.store.avatar(profile.avatarId) == null) {
         throw const FormatException('请选择有效形象');
       }
@@ -289,7 +338,10 @@ class _ConfigScreenState extends State<ConfigScreen> {
                               kind: values.single,
                               officialBound: false,
                               url: '',
+                              otaUrl: '',
                             );
+                            _direct = false;
+                            _ota.clear();
                             _url.clear();
                             _token.clear();
                             _binding = null;
@@ -299,29 +351,109 @@ class _ConfigScreenState extends State<ConfigScreen> {
               ),
               const SizedBox(height: 16),
               if (_draft.kind == ServerKind.custom) ...[
-                TextField(
-                  controller: _url,
-                  autocorrect: false,
-                  keyboardType: TextInputType.url,
-                  decoration: const InputDecoration(
-                    labelText: 'WebSocket 地址',
-                    hintText: 'ws://192.168.1.2:8000/xiaozhi/v1/',
+                SwitchListTile(
+                  title: const Text('直接填写 WebSocket（高级）'),
+                  value: _direct,
+                  onChanged:
+                      _busy
+                          ? null
+                          : (value) {
+                            _direct = value;
+                            _invalidateBinding('');
+                          },
+                ),
+                if (!_direct)
+                  TextField(
+                    controller: _ota,
+                    enabled: !_busy,
+                    onChanged: _invalidateBinding,
+                    autocorrect: false,
+                    keyboardType: TextInputType.url,
+                    decoration: const InputDecoration(
+                      labelText: 'OTA 地址',
+                      hintText: 'http://192.168.2.159:8002/xiaozhi/ota/',
+                    ),
+                  ),
+              ],
+              if (_usesOta) ...[
+                const SizedBox(height: 12),
+                OutlinedButton(
+                  onPressed: _busy ? null : _pair,
+                  child: Text(_binding == null ? '连接' : '检查绑定'),
+                ),
+                if (_binding != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    _binding!.bound
+                        ? '✓ 设备已绑定'
+                        : '在后台选择任一种方式：填写六位验证码，或使用下方 MAC 手动添加。完成后点击「检查绑定」。',
+                  ),
+                  if (_binding!.code != null)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: SelectableText(
+                            '验证码：${_binding!.code}',
+                            style: const TextStyle(
+                              fontSize: 24,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: '复制验证码',
+                          icon: const Icon(Icons.copy),
+                          onPressed:
+                              () => Clipboard.setData(
+                                ClipboardData(text: _binding!.code!),
+                              ),
+                        ),
+                      ],
+                    ),
+                  const Text('设备类型：xiaozhi-android-client；应用版本：0.1.0'),
+                ],
+              ],
+              const SizedBox(height: 12),
+              TextField(
+                controller: _mac,
+                enabled: !_busy,
+                onChanged: _usesOta ? _invalidateBinding : null,
+                autocorrect: false,
+                decoration: InputDecoration(
+                  labelText: '设备 MAC',
+                  helperText: '可修改；每个智能体使用独立 MAC',
+                  suffixIcon: IconButton(
+                    tooltip: '复制 MAC',
+                    icon: const Icon(Icons.copy),
+                    onPressed:
+                        () => Clipboard.setData(
+                          ClipboardData(text: _mac.text.trim()),
+                        ),
                   ),
                 ),
+              ),
+              if (!_usesOta ||
+                  _binding?.bound == true ||
+                  _url.text.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 TextField(
-                  controller: _mac,
+                  controller: _url,
+                  readOnly: _usesOta,
+                  enabled: !_busy,
                   autocorrect: false,
-                  decoration: const InputDecoration(labelText: '设备 MAC'),
+                  keyboardType: TextInputType.url,
+                  decoration: const InputDecoration(labelText: 'WebSocket 地址'),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: _token,
+                  readOnly: _usesOta,
+                  enabled: !_busy,
                   autocorrect: false,
                   enableSuggestions: false,
                   obscureText: !_showToken,
                   decoration: InputDecoration(
-                    labelText: 'Token（可选）',
+                    labelText: _usesOta ? 'Token（自动获取）' : 'Token（可选）',
                     suffixIcon: IconButton(
                       tooltip: '显示或隐藏 Token',
                       onPressed:
@@ -334,59 +466,6 @@ class _ConfigScreenState extends State<ConfigScreen> {
                     ),
                   ),
                 ),
-              ] else ...[
-                const Text('获取设备配对码后，在 xiaozhi.me 的目标智能体中添加设备。'),
-                if (_binding?.code != null)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: SelectableText(
-                            _binding!.code!,
-                            style: const TextStyle(
-                              fontSize: 28,
-                              letterSpacing: 6,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: '复制配对码',
-                          onPressed:
-                              () => Clipboard.setData(
-                                ClipboardData(text: _binding!.code!),
-                              ),
-                          icon: const Icon(Icons.copy),
-                        ),
-                      ],
-                    ),
-                  ),
-                if (_draft.officialBound)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 12),
-                    child: Text('✓ 官方设备已绑定'),
-                  ),
-                const SizedBox(height: 12),
-                OutlinedButton(
-                  onPressed: _busy ? null : _pair,
-                  child: Text(
-                    _binding?.code == null ? '获取配对码 / 检查绑定' : '我已在官网填写，检查绑定',
-                  ),
-                ),
-                if (_binding != null && !_draft.officialBound)
-                  TextButton(
-                    onPressed:
-                        _busy
-                            ? null
-                            : () {
-                              setState(() {
-                                _binding = null;
-                              });
-                              _pair();
-                            },
-                    child: const Text('配对码过期？重新获取'),
-                  ),
               ],
               if (_error != null)
                 Padding(

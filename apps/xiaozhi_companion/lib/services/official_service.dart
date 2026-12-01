@@ -24,9 +24,16 @@ class OfficialService {
     'Content-Type': 'application/json',
   };
   Future<BindingResult> query(AgentProfile p) async {
+    final target = p.otaUrl.isEmpty ? endpoint : Uri.tryParse(p.otaUrl);
+    if (target == null ||
+        !['http', 'https'].contains(target.scheme) ||
+        target.host.isEmpty ||
+        target.userInfo.isNotEmpty) {
+      throw const FormatException('请填写有效的 http:// 或 https:// OTA 地址');
+    }
     final response = await client
         .post(
-          endpoint,
+          target,
           headers: headers(p),
           body: jsonEncode({
             'version': 2,
@@ -45,7 +52,7 @@ class OfficialService {
         )
         .timeout(const Duration(seconds: 15));
     if (response.statusCode != 200) {
-      throw StateError('官方配置请求失败（${response.statusCode}）');
+      throw StateError('OTA 配置请求失败（${response.statusCode}）');
     }
     final data = jsonDecode(response.body) as Map;
     final activation = data['activation'] as Map?;
@@ -62,7 +69,7 @@ class OfficialService {
     if (uri == null ||
         !['ws', 'wss'].contains(uri.scheme) ||
         uri.host.isEmpty) {
-      throw StateError('官方服务未返回 WebSocket 配置，请检查设备是否已绑定');
+      throw StateError('OTA 服务未返回 WebSocket 配置，请检查设备是否已绑定');
     }
     return BindingResult(url: url, token: ws?['token'] as String? ?? '');
   }
