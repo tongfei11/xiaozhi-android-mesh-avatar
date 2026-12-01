@@ -112,10 +112,8 @@ class ConversationCaptionState extends State<ConversationCaption> {
                   height: 44 * MediaQuery.textScalerOf(context).scale(1),
                   child: Align(
                     alignment: Alignment.centerLeft,
-                    child: Text(
-                      '$prefix$_text',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                    child: PagedCaptionText(
+                      text: '$prefix$_text',
                       style: TextStyle(
                         fontSize: 15,
                         height: 1.45,
@@ -131,4 +129,69 @@ class ConversationCaptionState extends State<ConversationCaption> {
       ),
     );
   }
+}
+
+/// Measure pages with the same width and text scaling used to paint them.
+class PagedCaptionText extends StatefulWidget {
+  const PagedCaptionText({super.key, required this.text, required this.style});
+  final String text;
+  final TextStyle style;
+  @override
+  State<PagedCaptionText> createState() => _PagedCaptionTextState();
+}
+
+class _PagedCaptionTextState extends State<PagedCaptionText> {
+  Timer? _timer;
+  String? _layoutKey;
+  List<String> _pages = [];
+  int _page = 0;
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final scaler = MediaQuery.textScalerOf(context);
+      final direction = Directionality.of(context);
+      final key =
+          '${widget.text}|${constraints.maxWidth}|${scaler.scale(15)}|${widget.style}|$direction';
+      if (_layoutKey != key) {
+        _layoutKey = key;
+        _timer?.cancel();
+        _page = 0;
+        _pages = [];
+        var page = '';
+        final painter = TextPainter(
+          maxLines: 2,
+          textDirection: direction,
+          textScaler: scaler,
+        );
+        for (final char in widget.text.characters) {
+          painter.text = TextSpan(text: page + char, style: widget.style);
+          painter.layout(maxWidth: constraints.maxWidth);
+          if (painter.didExceedMaxLines && page.isNotEmpty) {
+            _pages.add(page);
+            page = char;
+          } else {
+            page += char;
+          }
+        }
+        _pages.add(page);
+        painter.dispose();
+        if (_pages.length > 1) {
+          _timer = Timer.periodic(const Duration(seconds: 3), (timer) {
+            if (!mounted || _page >= _pages.length - 1) {
+              timer.cancel();
+              return;
+            }
+            setState(() => _page++);
+          });
+        }
+      }
+      return Text(_pages[_page], maxLines: 2, style: widget.style);
+    },
+  );
 }

@@ -7,10 +7,10 @@ function stopFrames(){if(frame)cancelAnimationFrame(frame);frame=0;last=0;}
 function animate(now){
  frame=requestAnimationFrame(animate);
  if(!avatar||document.hidden)return;
- const period=1000/(speaking?30:20);
+ const period=1000/(speaking?60:20);
  if(last&&now-last<period-.5)return;
  const seconds=last?Math.min(.15,(now-last)/1000):1/30;
- last=now;avatar.advance(seconds,speaking?30:20);
+ last=now;avatar.advance(seconds,1/seconds);
 }
 function startFrames(){if(avatar&&!frame&&!paused&&!document.hidden)frame=requestAnimationFrame(animate);}
 document.addEventListener('visibilitychange',()=>document.hidden?stopFrames():startFrames());

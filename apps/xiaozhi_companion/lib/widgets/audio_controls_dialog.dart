@@ -8,8 +8,10 @@ class AudioControlsDialog extends StatefulWidget {
     super.key,
     required this.session,
     this.onThresholdChanged,
+    this.onAutoInterruptChanged,
   });
   final ConversationSession session;
+  final ValueChanged<bool>? onAutoInterruptChanged;
   final ValueChanged<int>? onThresholdChanged;
   @override
   State<AudioControlsDialog> createState() => _AudioControlsDialogState();
@@ -115,6 +117,15 @@ class _AudioControlsDialogState extends State<AudioControlsDialog> {
                   (context, _) => Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      SwitchListTile(
+                        title: const Text('语音自动打断'),
+                        subtitle: const Text('开启后，说话可打断小智；误触发时可关闭'),
+                        value: widget.session.autoInterrupt,
+                        onChanged: (value) {
+                          widget.session.setAutoInterrupt(value);
+                          widget.onAutoInterruptChanged?.call(value);
+                        },
+                      ),
                       Text('收音门槛 P90：${widget.session.inputThreshold}'),
                       Text(
                         '最近 P90：${widget.session.inputP90} · 实际开句：${widget.session.effectiveStartP90} · 收尾门槛：${widget.session.effectiveContinueP90}',

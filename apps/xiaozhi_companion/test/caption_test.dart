@@ -13,6 +13,43 @@ class CaptionSession extends ConversationSession {
 }
 
 void main() {
+  testWidgets('long caption advances pages and resets for a new sentence', (
+    tester,
+  ) async {
+    const text = '第一段很长的字幕内容，需要自动翻页才能完整阅读。这是后续更多的文字，最后一句也必须能够显示。';
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 150,
+            child: PagedCaptionText(text: text, style: TextStyle(fontSize: 15)),
+          ),
+        ),
+      ),
+    );
+    String visible() => tester.widget<Text>(find.byType(Text)).data!;
+    var collected = visible();
+    for (var i = 0; i < 12 && collected.length < text.length; i++) {
+      await tester.pump(const Duration(seconds: 3));
+      collected += visible();
+    }
+    expect(collected, text);
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 150,
+            child: PagedCaptionText(
+              text: '新的一句',
+              style: TextStyle(fontSize: 15),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(visible(), '新的一句');
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
   testWidgets(
     'caption colors, two lines, five-second idle hide and new activity',
     (tester) async {

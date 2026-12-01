@@ -137,6 +137,9 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
     _session.setInputThreshold(
       widget.store.preferences.getInt('inputP90Threshold') ?? 1600,
     );
+    _session.setAutoInterrupt(
+      widget.store.preferences.getBool('autoInterrupt') ?? false,
+    );
     widget.store.addListener(_changed);
     WidgetsBinding.instance.addPostFrameCallback((_) => _changed());
   }
@@ -229,6 +232,9 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
       profile: profile,
       server: widget.server,
       session: _session,
+      onAutoInterruptChanged: (value) {
+        unawaited(widget.store.preferences.setBool('autoInterrupt', value));
+      },
       onThresholdChanged: (value) {
         unawaited(widget.store.preferences.setInt('inputP90Threshold', value));
       },

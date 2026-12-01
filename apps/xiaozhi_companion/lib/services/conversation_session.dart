@@ -33,6 +33,12 @@ class ConversationSession extends ChangeNotifier {
   String _token = '';
   Future<void>? _reconnecting;
   bool _awaitingResponse = false;
+  bool autoInterrupt = false;
+  void setAutoInterrupt(bool value) {
+    autoInterrupt = value;
+    if (!_closed) notifyListeners();
+  }
+
   int inputP90 = 0;
   int _quietWakeFrames = 0;
   int _inputThreshold = 1600;
@@ -61,6 +67,8 @@ class ConversationSession extends ChangeNotifier {
     _preRoll.clear();
     _pcm.clear();
     _wake.reset();
+    _socket!.sendTextRequest('你好小智');
+    _awaitingResponse = true;
     notifyListeners();
   }
 
@@ -378,8 +386,14 @@ class ConversationSession extends ChangeNotifier {
         unawaited(sleep());
         return;
       }
+      if ((playing || _receiving) && !autoInterrupt) {
+        _gate.reset();
+        _preRoll.clear();
+        _pcm.clear();
+        return;
+      }
       _preRoll.addLast(bytes);
-      while (_preRoll.length > 5) {
+      while (_preRoll.length > 15) {
         _preRoll.removeFirst();
       }
       final action = _gate.push(

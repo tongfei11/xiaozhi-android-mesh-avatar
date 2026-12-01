@@ -159,6 +159,11 @@ void main() {
       await settle();
       expect(messages.where((m) => m['type'] == 'listen'), isEmpty);
       wake.detected!();
+      await settle();
+      expect(
+        messages.any((m) => m['state'] == 'detect' && m['text'] == '你好小智'),
+        true,
+      );
       peer!.add(jsonEncode({'type': 'tts', 'state': 'start'}));
       peer!.add([1, 2]);
       await settle();
@@ -171,6 +176,18 @@ void main() {
         'generation': oldGeneration,
       });
       expect(session.voiceLevel, .5);
+      expect(session.autoInterrupt, false);
+      for (var i = 0; i < 6; i++) {
+        await audio({
+          'type': 'capture',
+          'pcm': Uint8List(1920),
+          'speech': true,
+          'p90': .15,
+        });
+      }
+      await settle();
+      expect(messages.where((m) => m['type'] == 'abort'), isEmpty);
+      session.setAutoInterrupt(true);
       for (var i = 0; i < 13; i++) {
         await audio({
           'type': 'capture',
@@ -274,7 +291,10 @@ void main() {
       });
       await settle();
       expect(session.awake, false);
-      expect(messages.where((m) => m['type'] == 'listen'), isEmpty);
+      expect(
+        messages.where((m) => m['type'] == 'listen' && m['state'] == 'start'),
+        isEmpty,
+      );
       await session.suspend();
     },
   );

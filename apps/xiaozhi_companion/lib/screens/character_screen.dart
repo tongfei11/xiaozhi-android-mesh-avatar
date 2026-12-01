@@ -18,7 +18,9 @@ class CharacterScreen extends StatefulWidget {
     required this.onRetry,
     this.avatarBuilder,
     this.onThresholdChanged,
+    this.onAutoInterruptChanged,
   });
+  final ValueChanged<bool>? onAutoInterruptChanged;
   final ValueChanged<int>? onThresholdChanged;
   final AgentProfile profile;
   final AvatarServer server;
@@ -78,6 +80,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
           (_) => AudioControlsDialog(
             session: widget.session,
             onThresholdChanged: widget.onThresholdChanged,
+            onAutoInterruptChanged: widget.onAutoInterruptChanged,
           ),
     );
     if (mounted) {
