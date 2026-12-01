@@ -111,6 +111,62 @@ void main() {
     url: 'ws://127.0.0.1:${server.port}/xiaozhi/v1/',
   );
 
+  test(
+    'received-ahead subtitles wait for playback and abort clears the timeline',
+    () async {
+      final session = ConversationSession(
+        codec: FakeCodec(),
+        wakeDetector: FakeWake(),
+        requestMicrophone: () async => true,
+      );
+      addTearDown(session.dispose);
+      await session.connect(profile(), '');
+      session.wakeUp();
+      peer!.add(jsonEncode({'type': 'tts', 'state': 'start'}));
+      peer!.add(
+        jsonEncode({'type': 'tts', 'state': 'sentence_start', 'text': '第一句'}),
+      );
+      peer!.add([1, 2]);
+      peer!.add(
+        jsonEncode({'type': 'tts', 'state': 'sentence_start', 'text': '第二句'}),
+      );
+      peer!.add([1, 2]);
+      peer!.add(jsonEncode({'type': 'tts', 'state': 'stop'}));
+      await settle();
+      final generation =
+          nativeCalls
+              .lastWhere((c) => c.method == 'play')
+              .arguments['generation'];
+      await audio({
+        'type': 'playback',
+        'playing': true,
+        'level': .1,
+        'positionMs': 30.0,
+        'generation': generation,
+      });
+      expect(session.currentCaption?.text, '第一句');
+      expect(session.captionProgress, .5);
+      await audio({
+        'type': 'playback',
+        'playing': true,
+        'level': .1,
+        'positionMs': 60.0,
+        'generation': generation,
+      });
+      expect(session.currentCaption?.text, '第二句');
+      expect(session.captionProgress, 0);
+      await session.interrupt();
+      expect(session.currentCaption, isNull);
+      await audio({
+        'type': 'playback',
+        'playing': true,
+        'level': .1,
+        'positionMs': 90.0,
+        'generation': generation,
+      });
+      expect(session.currentCaption, isNull);
+    },
+  );
   test('server STT and TTS sentences drive the current caption', () async {
     final session = ConversationSession(
       codec: FakeCodec(),
@@ -128,6 +184,13 @@ void main() {
       jsonEncode({'type': 'tts', 'state': 'sentence_start', 'text': '我是小智'}),
     );
     await settle();
+    expect(session.currentCaption?.role, 'user');
+    await audio({
+      'type': 'playback',
+      'playing': true,
+      'level': .1,
+      'positionMs': 0.0,
+    });
     expect(session.currentCaption?.role, 'assistant');
     expect(session.currentCaption?.text, '我是小智');
     await session.sleep();

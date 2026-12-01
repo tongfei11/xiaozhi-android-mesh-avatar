@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import '../services/conversation_session.dart';
+import '../services/caption_timeline.dart';
 
 /// Two-line live caption; audio meter updates do not restart the idle timer.
 class ConversationCaption extends StatefulWidget {
@@ -38,7 +39,10 @@ class ConversationCaptionState extends State<ConversationCaption> {
         line?.text ??
         (s.micEnabled && !s.awake ? '说「你好小智」唤醒 · 或点击开始' : s.status);
     final busy = s.captionBusy;
-    if (text == _text && role == _role && busy == _busy) return;
+    if (text == _text && role == _role && busy == _busy) {
+      if (role == 'assistant') setState(() {});
+      return;
+    }
     setState(() {
       _text = text;
       _role = role;
@@ -114,6 +118,12 @@ class ConversationCaptionState extends State<ConversationCaption> {
                     alignment: Alignment.centerLeft,
                     child: PagedCaptionText(
                       text: '$prefix$_text',
+                      progress:
+                          _role == 'assistant'
+                              ? widget.session.captionProgress
+                              : null,
+                      sentenceId: widget.session.captionId,
+                      prefixLength: prefix.length,
                       style: TextStyle(
                         fontSize: 15,
                         height: 1.45,
@@ -133,7 +143,16 @@ class ConversationCaptionState extends State<ConversationCaption> {
 
 /// Measure pages with the same width and text scaling used to paint them.
 class PagedCaptionText extends StatefulWidget {
-  const PagedCaptionText({super.key, required this.text, required this.style});
+  const PagedCaptionText({
+    super.key,
+    required this.text,
+    required this.style,
+    this.progress,
+    this.sentenceId = 0,
+    this.prefixLength = 0,
+  });
+  final double? progress;
+  final int sentenceId, prefixLength;
   final String text;
   final TextStyle style;
   @override
@@ -144,6 +163,8 @@ class _PagedCaptionTextState extends State<PagedCaptionText> {
   Timer? _timer;
   String? _layoutKey;
   List<String> _pages = [];
+  List<double> _weights = [];
+  double _totalWeight = 0;
   int _page = 0;
   @override
   void dispose() {
@@ -157,7 +178,7 @@ class _PagedCaptionTextState extends State<PagedCaptionText> {
       final scaler = MediaQuery.textScalerOf(context);
       final direction = Directionality.of(context);
       final key =
-          '${widget.text}|${constraints.maxWidth}|${scaler.scale(15)}|${widget.style}|$direction';
+          '${widget.sentenceId}|${widget.text}|${constraints.maxWidth}|${scaler.scale(15)}|${widget.style}|$direction';
       if (_layoutKey != key) {
         _layoutKey = key;
         _timer?.cancel();
@@ -181,7 +202,23 @@ class _PagedCaptionTextState extends State<PagedCaptionText> {
         }
         _pages.add(page);
         painter.dispose();
-        if (_pages.length > 1) {
+        _weights =
+            _pages
+                .asMap()
+                .entries
+                .map(
+                  (entry) => captionWeight(
+                    entry.key == 0
+                        ? entry.value.substring(
+                          widget.prefixLength.clamp(0, entry.value.length),
+                        )
+                        : entry.value,
+                  ),
+                )
+                .toList();
+
+        _totalWeight = _weights.fold<double>(0, (a, b) => a + b);
+        if (_pages.length > 1 && widget.progress == null) {
           _timer = Timer.periodic(const Duration(seconds: 3), (timer) {
             if (!mounted || _page >= _pages.length - 1) {
               timer.cancel();
@@ -190,6 +227,17 @@ class _PagedCaptionTextState extends State<PagedCaptionText> {
             setState(() => _page++);
           });
         }
+      }
+      if (widget.progress != null) {
+        final target = _totalWeight * widget.progress!;
+        var boundary = 0.0;
+        var next = 0;
+        while (next < _weights.length - 1 &&
+            boundary + _weights[next] <= target) {
+          boundary += _weights[next++];
+        }
+        // Duration estimates may change while streaming; never turn a page backwards.
+        if (next > _page) _page = next;
       }
       return Text(_pages[_page], maxLines: 2, style: widget.style);
     },

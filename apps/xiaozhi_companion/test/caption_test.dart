@@ -13,6 +13,42 @@ class CaptionSession extends ConversationSession {
 }
 
 void main() {
+  testWidgets(
+    'speech pages wait for playback, freeze during stalls and never move backwards',
+    (tester) async {
+      const text = '第一段很长的字幕内容，需要自动翻页才能完整阅读。这是后续更多的文字，最后一句也必须能够显示。';
+      Future<void> show(double progress, {int id = 1}) => tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 150,
+              child: PagedCaptionText(
+                text: text,
+                style: const TextStyle(fontSize: 15),
+                progress: progress,
+                sentenceId: id,
+              ),
+            ),
+          ),
+        ),
+      );
+      String visible() => tester.widget<Text>(find.byType(Text)).data!;
+      await show(0);
+      final first = visible();
+      await tester.pump(const Duration(seconds: 20));
+      expect(visible(), first);
+      await show(.6);
+      final middle = visible();
+      expect(middle, isNot(first));
+      await show(.3);
+      expect(visible(), middle);
+      await show(1);
+      expect(visible(), endsWith('显示。'));
+      await show(0, id: 2);
+      expect(visible(), first);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
   testWidgets('long caption advances pages and resets for a new sentence', (
     tester,
   ) async {

@@ -221,7 +221,7 @@ class CompanionAudio(context: Context, messenger: BinaryMessenger) : AutoCloseab
                     if (!lastPlaying) return
                 }
                 lastPlaying = playing
-                emit(mapOf("type" to "playback", "level" to (cues.firstOrNull()?.rms ?: 0.0), "playing" to playing, "generation" to generation.get()))
+                emit(mapOf("type" to "playback", "level" to (cues.firstOrNull()?.rms ?: 0.0), "positionMs" to (minOf(head, written) * 1000.0 / sampleRate), "playing" to playing, "generation" to generation.get()))
             } catch (_: Exception) { }
         }
     }

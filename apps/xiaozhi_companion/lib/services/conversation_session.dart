@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../models/profile.dart';
 import 'audio_codec.dart';
+import 'caption_timeline.dart';
 import 'wake_detector.dart';
 import 'turn_gate.dart';
 import 'xiaozhi_websocket_manager.dart';
@@ -145,7 +146,15 @@ class ConversationSession extends ChangeNotifier {
   final _pcm = <int>[];
   final messages = <ChatLine>[];
   ChatLine? currentCaption;
-  bool get captionBusy => _gate.active || playing;
+  final _captionTimeline = CaptionTimeline();
+  double get captionProgress => _captionTimeline.progress;
+  int get captionId => _captionTimeline.id;
+  void _syncPlaybackCaption() {
+    final text = _captionTimeline.text;
+    if (text != null) currentCaption = ChatLine('assistant', text);
+  }
+
+  bool get captionBusy => _gate.active || playing || _receiving;
   bool connected = false, connecting = false, micEnabled = false, aec = false;
   bool playing = false,
       _receiving = false,
@@ -269,6 +278,7 @@ class ConversationSession extends ChangeNotifier {
       if (!_acceptAudio || !_audioReady) return;
       try {
         final pcm = _codec.decode(event.data as Uint8List);
+        _captionTimeline.addAudio(pcm.length * 1000 / _socket!.sampleRate);
         final bytes = ByteData(pcm.length * 2);
         for (var i = 0; i < pcm.length; i++) {
           bytes.setInt16(i * 2, pcm[i], Endian.little);
@@ -294,6 +304,7 @@ class ConversationSession extends ChangeNotifier {
           _append('user', j['text'] as String? ?? '');
         case 'tts':
           if (j['state'] == 'stop') {
+            _captionTimeline.finish();
             _receiving = false;
             _awaitingResponse = false;
           }
@@ -304,7 +315,10 @@ class ConversationSession extends ChangeNotifier {
             _acceptAudio = true;
           }
           if (j['state'] == 'sentence_start') {
-            _append('assistant', j['text'] as String? ?? '');
+            final text = j['text'] as String? ?? '';
+            _captionTimeline.startSentence(text);
+            messages.add(ChatLine('assistant', text));
+            if (messages.length > 100) messages.removeAt(0);
           }
           if (j['state'] == 'stop') {
             _receiving = false;
@@ -354,12 +368,20 @@ class ConversationSession extends ChangeNotifier {
     final j = raw as Map;
     if (j['type'] == 'playback') {
       if (j['generation'] != null && j['generation'] != _generation) return;
+      final previousCaption = currentCaption?.text;
+      final previousProgress = captionProgress;
+      if (j['positionMs'] is num) {
+        _captionTimeline.updatePosition((j['positionMs'] as num).toDouble());
+        _syncPlaybackCaption();
+      }
       final previousPlaying = playing;
       final previousLevel = voiceLevel;
       playing = j['playing'] == true;
       voiceLevel =
           playing ? ((j['level'] as num).toDouble() * 5).clamp(0, 1) : 0;
-      if (playing != previousPlaying ||
+      if (currentCaption?.text != previousCaption ||
+          captionProgress != previousProgress ||
+          playing != previousPlaying ||
           (voiceLevel - previousLevel).abs() >= .015) {
         notifyListeners();
       }
@@ -503,6 +525,8 @@ class ConversationSession extends ChangeNotifier {
 
   Future<void> _flush() async {
     final generation = ++_generation;
+    _captionTimeline.reset();
+    if (currentCaption?.role == 'assistant') currentCaption = null;
     voiceLevel = 0;
     playing = false;
     _receiving = false;
