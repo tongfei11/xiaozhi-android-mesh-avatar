@@ -371,7 +371,7 @@ class _ConfigScreenState extends State<ConfigScreen> {
                     keyboardType: TextInputType.url,
                     decoration: const InputDecoration(
                       labelText: 'OTA 地址',
-                      hintText: 'http://192.168.2.159:8002/xiaozhi/ota/',
+                      hintText: '请输入服务端 OTA 地址',
                     ),
                   ),
               ],
