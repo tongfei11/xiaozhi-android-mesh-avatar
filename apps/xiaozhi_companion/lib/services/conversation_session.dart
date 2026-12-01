@@ -221,11 +221,14 @@ class ConversationSession extends ChangeNotifier {
           notifyListeners();
         }
       }
-    } catch (_) {
+    } catch (failure) {
       if (owner != _owner || _closed) return;
       await _release();
       connecting = false;
-      error = '连接失败，请检查网络、地址和认证后重试';
+      error =
+          failure is StateError
+              ? failure.message.toString()
+              : '连接失败，请检查网络、地址和认证后重试';
       notifyListeners();
     }
   }

@@ -11,6 +11,38 @@ import 'package:xiaozhi_companion/services/xiaozhi_websocket_manager.dart';
 
 void main() {
   test(
+    'plain text authentication rejection fails immediately without credentials',
+    () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      final manager = XiaozhiWebSocketManager(
+        deviceId: '02:01:02:03:04:05',
+        clientId: 'client',
+      );
+      WebSocket? peer;
+      addTearDown(() async {
+        await manager.disconnect();
+        await peer?.close();
+        await server.close(force: true);
+      });
+      server.listen((request) async {
+        expect(request.headers.value('authorization'), isNull);
+        peer = await WebSocketTransformer.upgrade(request);
+        peer!.listen((_) => peer!.add('认证失败'));
+      });
+      await expectLater(
+        manager.connect('ws://127.0.0.1:${server.port}/xiaozhi/v1/', ''),
+        throwsA(
+          isA<StateError>().having(
+            (e) => e.message,
+            'reason',
+            contains('服务端拒绝认证'),
+          ),
+        ),
+      );
+      expect(manager.isConnected, false);
+    },
+  );
+  test(
     'await peer hello, preserve upstream listen/text/Opus protocol and authentication',
     () async {
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);

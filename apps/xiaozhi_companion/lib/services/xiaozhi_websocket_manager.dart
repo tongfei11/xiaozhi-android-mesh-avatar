@@ -66,7 +66,9 @@ class XiaozhiWebSocketManager {
         if (_channel != channel) return;
         isConnected = false;
         if (!hello.isCompleted) {
-          hello.completeError(StateError('连接关闭，未收到服务端 hello'));
+          hello.completeError(
+            StateError('服务端关闭连接，未收到 hello，请核对 Token 和设备 MAC'),
+          );
         }
         _emit(XiaozhiEventType.disconnected, {'code': channel.closeCode});
       },
@@ -113,6 +115,15 @@ class XiaozhiWebSocketManager {
       return;
     }
     if (value is! String) return;
+    // Self-hosted servers can reject authentication as plain text, before hello.
+    // Use a fixed message so credentials in a server response are never exposed.
+    if (!isConnected &&
+        (value.contains('认证失败') || value.contains('Authentication failed'))) {
+      if (!(_hello?.isCompleted ?? true)) {
+        _hello!.completeError(StateError('服务端拒绝认证，请核对 Token 和设备 MAC'));
+      }
+      return;
+    }
     try {
       final j = jsonDecode(value) as Map<String, dynamic>;
       if (j['type'] == 'hello') {
