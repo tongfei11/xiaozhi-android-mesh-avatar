@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../models/profile.dart';
 import '../services/app_store.dart';
 import '../services/official_service.dart';
+import '../services/xiaozhi_websocket_manager.dart';
 import 'avatar_library.dart';
 
 class ConfigScreen extends StatefulWidget {
@@ -12,10 +13,12 @@ class ConfigScreen extends StatefulWidget {
     required this.store,
     this.profile,
     this.onSaved,
+    this.connectionFactory,
   });
   final AppStore store;
   final AgentProfile? profile;
   final VoidCallback? onSaved;
+  final XiaozhiWebSocketManager Function(AgentProfile)? connectionFactory;
   @override
   State<ConfigScreen> createState() => _ConfigScreenState();
 }
@@ -24,6 +27,7 @@ class _ConfigScreenState extends State<ConfigScreen> {
   late AgentProfile _draft;
   late final TextEditingController _name, _url, _mac, _token;
   final _official = OfficialService();
+  XiaozhiWebSocketManager? _probe;
   BindingResult? _binding;
   String? _error;
   bool _busy = false, _showToken = false;
@@ -63,6 +67,7 @@ class _ConfigScreenState extends State<ConfigScreen> {
 
   @override
   void dispose() {
+    _probe?.disconnect();
     _official.close();
     _name.dispose();
     _url.dispose();
@@ -114,19 +119,38 @@ class _ConfigScreenState extends State<ConfigScreen> {
   }
 
   Future<void> _save() async {
+    if (_busy) return;
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      await widget.store.saveProfile(
-        _draft.copyWith(
-          name: _name.text.trim(),
-          url: _url.text.trim(),
-          deviceId: _mac.text.trim(),
-        ),
-        _token.text,
+      final profile = _draft.copyWith(
+        name: _name.text.trim(),
+        url: _url.text.trim(),
+        deviceId: _mac.text.trim(),
       );
+      final token = _token.text.trim();
+      final invalid = profile.validationError;
+      if (invalid != null) throw FormatException(invalid);
+      if (widget.store.avatar(profile.avatarId) == null) {
+        throw const FormatException('请选择有效形象');
+      }
+      final probe =
+          widget.connectionFactory?.call(profile) ??
+          XiaozhiWebSocketManager(
+            deviceId: profile.deviceId,
+            clientId: profile.clientId,
+          );
+      _probe = probe;
+      try {
+        await probe.connect(profile.url, token);
+      } finally {
+        await probe.disconnect();
+        if (_probe == probe) _probe = null;
+      }
+      if (!mounted) return;
+      await widget.store.saveProfile(profile, token);
       if (!mounted) return;
       if (widget.onSaved != null) {
         widget.onSaved!();
@@ -136,7 +160,12 @@ class _ConfigScreenState extends State<ConfigScreen> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _error = e is FormatException ? e.message : '保存失败，请重试';
+          _error =
+              e is FormatException
+                  ? e.message
+                  : e is StateError
+                  ? e.message.toString()
+                  : '连接验证或保存失败，请检查网络、地址和认证后重试';
         });
       }
     } finally {
