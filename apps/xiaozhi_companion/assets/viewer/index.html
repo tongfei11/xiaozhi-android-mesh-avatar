@@ -9,8 +9,9 @@ function animate(now){
  if(!avatar||document.hidden)return;
  const period=1000/(speaking?60:20);
  if(last&&now-last<period-.5)return;
- const seconds=last?Math.min(.15,(now-last)/1000):1/30;
- last=now;avatar.advance(seconds,1/seconds);
+ // Keep spring integration stable even when this device misses frames.
+ const seconds=last?Math.max(0,Math.min(.05,(now-last)/1000)):1/60;
+ last=now;avatar.advance(seconds,60);
 }
 function startFrames(){if(avatar&&!frame&&!paused&&!document.hidden)frame=requestAnimationFrame(animate);}
 document.addEventListener('visibilitychange',()=>document.hidden?stopFrames():startFrames());
