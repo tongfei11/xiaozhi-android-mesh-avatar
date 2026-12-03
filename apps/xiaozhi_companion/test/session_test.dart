@@ -12,6 +12,7 @@ import 'package:xiaozhi_companion/services/conversation_session.dart';
 class FakeWake implements WakeDetector {
   void Function()? detected;
   int feeds = 0;
+  Uint8List? lastPcm;
   @override
   Future<void> configure(void Function() fn) async {
     detected = fn;
@@ -20,6 +21,7 @@ class FakeWake implements WakeDetector {
   @override
   void feed(Uint8List pcm) {
     feeds++;
+    lastPcm = pcm;
   }
 
   @override
@@ -443,7 +445,7 @@ void main() {
     await session.suspend();
   });
   test(
-    'quiet standby stops feeding inference; sound resumes it without network upload',
+    'quiet wake syllables bypass the conversation threshold without network upload',
     () async {
       final wake = FakeWake();
       final session = ConversationSession(
@@ -465,15 +467,16 @@ void main() {
           'speech': false,
         });
       }
-      expect(wake.feeds, 15);
+      expect(wake.feeds, 100);
       expect(notices, 0);
       await audio({
         'type': 'capture',
-        'pcm': Uint8List(1920),
-        'p90': .15,
+        'pcm': Uint8List.fromList([1, 0, 2, 0]),
+        'p90': .001,
         'speech': true,
       });
-      expect(wake.feeds, 16);
+      expect(wake.feeds, 101);
+      expect(wake.lastPcm, [1, 0, 2, 0]);
       expect(messages.where((m) => m['type'] == 'listen'), isEmpty);
       await session.suspend();
     },

@@ -141,13 +141,13 @@ class SettingsScreen extends StatelessWidget {
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     title: const Text('开源许可'),
-                    subtitle: const Text('小智伴侣 · 0.1.0 (0014)'),
+                    subtitle: const Text('小智伴侣 · 0.1.0 (0015)'),
                     trailing: const Icon(Icons.chevron_right),
                     onTap:
                         () => showLicensePage(
                           context: context,
                           applicationName: '小智伴侣',
-                          applicationVersion: '0.1.0 (0014)',
+                          applicationVersion: '0.1.0 (0015)',
                         ),
                   ),
                 ],

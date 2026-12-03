@@ -41,7 +41,6 @@ class ConversationSession extends ChangeNotifier {
   }
 
   int inputP90 = 0;
-  int _quietWakeFrames = 0;
   int _inputThreshold = 1600;
   int get inputThreshold => _inputThreshold;
   int get effectiveStartP90 => (_gate.startLevel * 32768).ceil();
@@ -63,7 +62,6 @@ class ConversationSession extends ChangeNotifier {
     awake = true;
     currentCaption = null;
     _lastActivity = DateTime.now();
-    _quietWakeFrames = 0;
     _gate.reset();
     _preRoll.clear();
     _pcm.clear();
@@ -127,7 +125,6 @@ class ConversationSession extends ChangeNotifier {
 
   Future<void> sleep() async {
     awake = false;
-    _quietWakeFrames = 0;
     _gate.reset();
     _preRoll.clear();
     _pcm.clear();
@@ -391,14 +388,9 @@ class ConversationSession extends ChangeNotifier {
       final level = (j['p90'] as num? ?? 0).toDouble();
       inputP90 = (level * 32768).round();
       if (!awake) {
-        if (level >= _gate.minimumLevel) {
-          if (_quietWakeFrames > 15) _wake.reset();
-          _quietWakeFrames = 0;
-          _wake.feed(bytes);
-        } else if (++_quietWakeFrames <= 15) {
-          // Keep a 900ms trailing silence for keyword finalization, then let the model rest.
-          _wake.feed(Uint8List(bytes.length));
-        }
+        // Keyword recognition needs complete syllables, including quiet onsets.
+        // The conversation gate only controls uploads after wake-up.
+        _wake.feed(bytes);
         return;
       }
       if (!_gate.active &&
@@ -491,7 +483,6 @@ class ConversationSession extends ChangeNotifier {
     if (!enabled) {
       if (_gate.active && connected) _finishInput();
       micEnabled = false;
-      _quietWakeFrames = 0;
       _wake.reset();
       _gate.reset();
       _preRoll.clear();
