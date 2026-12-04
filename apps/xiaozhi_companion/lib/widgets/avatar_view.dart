@@ -102,6 +102,9 @@ class _AvatarViewState extends State<AvatarView>
             onMessageReceived: (m) {
               if (!mounted) return;
               final j = jsonDecode(m.message) as Map;
+              if (j['type'] == 'performance') {
+                debugPrint('Avatar performance: ${j['message']}');
+              }
               if (j['type'] == 'tap') widget.onTap();
               if (j['type'] == 'ready') {
                 _ready = true;

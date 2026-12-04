@@ -1159,9 +1159,10 @@ function vr(e, t) {
   class p {
     // padTop / padSide: margin around the image, as a share of its height / width. A negative
     // padTop pushes the top of the image above the canvas (hides a cut-off top edge).
-    constructor(w, { padTop: a = 0, padSide: g = 0, fit: x = "contain" } = {}) {
+    constructor(w, { padTop: a = 0, padSide: g = 0, fit: x = "contain", performanceMode = false } = {}) {
+      this.pixelRatio = performanceMode ? 1 : 2;
       this.pad = { top: a, side: g }, this.fit = x;
-      const b = w.getContext("webgl2", { premultipliedAlpha: !0, antialias: !0, alpha: !0, preserveDrawingBuffer: !0 });
+      const b = w.getContext("webgl2", { premultipliedAlpha: !0, antialias: this.pixelRatio > 1, alpha: !0, preserveDrawingBuffer: !1 });
       if (!b) throw new Error("WebGL2 is not available");
       this.gl = b, this.canvas = w, this.main = h(b, i, u), this.line = h(b, m, l), this.layers = [], this.lighting = nt, this.lightingStats = { normalMs: 0, computedLayers: 0, cachedLayers: 0 }, b.enable(b.BLEND), b.blendFunc(b.ONE, b.ONE_MINUS_SRC_ALPHA);
     }
@@ -1214,7 +1215,7 @@ function vr(e, t) {
       a.bindVertexArray(null), this.lighting.shadow && !this.shadow && (this.shadow = new yr(a, h));
     }
     resize() {
-      const w = this.canvas, a = Math.min(window.devicePixelRatio || 1, 2), g = Math.round(w.clientWidth * a), x = Math.round(w.clientHeight * a);
+      const w = this.canvas, a = Math.min(window.devicePixelRatio || 1, this.pixelRatio), g = Math.round(w.clientWidth * a), x = Math.round(w.clientHeight * a);
       (w.width !== g || w.height !== x) && (w.width = g, w.height = x);
       const b = (this.fit === "cover" ? Math.max : Math.min)(g / (n.w * (1 + 2 * this.pad.side)), x / (n.h * (1 + this.pad.top))), E = (g - n.w * b) / 2, _ = (x - n.h * b) / (this.fit === "cover" ? 2 : 1);
       this.scale = [2 * b / g, -2 * b / x], this.offset = [-1 + 2 * E / g, 1 - 2 * _ / x], this.pxScale = b, this.pxOff = [E, _];
@@ -2673,7 +2674,17 @@ function Jr(e, t) {
 async function Kr(e, t) {
   if (!t.assets && t.assetsBase === void 0)
     throw new Error("createMeshAvatar requires assets or assetsBase.");
-  const n = t.rig, r = or(n), {
+  const n = {...t.rig, mesh:{...t.rig.mesh}};
+  if(t.performanceMode) {
+    // Use fewer deformation vertices while retaining full-resolution artwork.
+    for(const key of ['baseCell','clothCell','tasselCell','handCell'])
+      if(n.mesh[key]) n.mesh[key] *= 4;
+    for(const key of ['eyeCell','eyeBallCell'])
+      if(n.mesh[key]) n.mesh[key] *= 4;
+    if(n.mesh.spriteCell) n.mesh.spriteCell *= 2;
+    if(n.mesh.fine) n.mesh.fine = {...n.mesh.fine,cell:n.mesh.fine.cell*4};
+  }
+  const r = or(n), {
     IMG: o,
     EYES: s,
     baseWeights: i,
@@ -2692,7 +2703,7 @@ async function Kr(e, t) {
     return `${x}${A}${k === void 0 ? "" : `?b=${k}`}`;
   }, E = await $t(b("layers.json")), X = [a.length ? "base_cloth" : "base", ...n.hand ? ["hand"] : [], ...f.map((A) => A.name), ...a.map((A) => `cloth_${A.name}`), ...[0, 1].flatMap((A) => Mn.map((k) => `eye${A}_${k}`)), "hairmask"], $ = Object.fromEntries(await Promise.all(X.map(async (A) => [A, await Yt(b(`${A}.png`, E.build))])));
   a.length && ($.base = $.base_cloth);
-  const Y = Yn($.hairmask, 0), D = (A, k) => Y[Math.min(o.h - 1, Math.max(0, Math.round(k))) * o.w + Math.min(o.w - 1, Math.max(0, Math.round(A)))] / 255, T = new c(e, { padTop: t.padTop ?? n.view.padTop, padSide: t.padSide ?? n.view.padSide, fit: t.fit }), H = { base: [0, 0, o.w, o.h], ...E.layers }, j = new w(), I = (A) => {
+  const Y = Yn($.hairmask, 0), D = (A, k) => Y[Math.min(o.h - 1, Math.max(0, Math.round(k))) * o.w + Math.min(o.w - 1, Math.max(0, Math.round(A)))] / 255, T = new c(e, { padTop: t.padTop ?? n.view.padTop, padSide: t.padSide ?? n.view.padSide, fit: t.fit, performanceMode: t.performanceMode }), H = { base: [0, 0, o.w, o.h], ...E.layers }, j = new w(), I = (A) => {
     const k = `cloth_${A.name}`, G = p(H[k], n.mesh.clothCell ?? 8, We($[k]), $[k].width);
     j.attach(A.name, G), T.addLayer(k, $[k], G);
   };
@@ -2755,31 +2766,37 @@ async function Kr(e, t) {
     const G = S.apply(k, A), ie = R ? G : k;
     return M = ie, ie;
   }
+  let frameStats = {};
   function z(A, render = !0, elapsed = A) {
+    const begin = performance.now();
     const k = B(A), G = q.step(k, A);
     a.length && j.step(k, A, G);
     if (!render) return;
+    const physicsEnd=performance.now();
     const ie = F.pos, le = F.rest;
     for (let ee = 0; ee < N.length; ee++)
       u(le[ee * 2], le[ee * 2 + 1], N[ee], k, G, O), ie[ee * 2] = O[0], ie[ee * 2 + 1] = O[1];
+    const baseEnd=performance.now();
+    const Me = V?.update(k, G, elapsed, Tr(S.name, Z.mode === "manual" ? null : Z.expr));
     const ge = (ee, ce) => V?.eyesDrawn[ce] ? 1 : ee;
     for (const ee of C) {
       const ce = ge(ee.eye === 0 ? k.eyeROpen : k.eyeLOpen, ee.eye), _e = ee.eye === 0 ? k.eyeSmile : k.eyeSmileL ?? k.eyeSmile;
-      ee.layer.alpha = y(ee.part, ce, _e);
+      ee.layer.alpha = Me?.eyes[ee.eye] ? 0 : y(ee.part, ce, _e);
+      if(ee.layer.alpha <= .001) continue;
       const Oe = ee.mesh.rest, Te = ee.mesh.pos;
       for (let be = 0; be < ee.W.length; be++) {
         const Ue = Oe[be * 2], Ze = Oe[be * 2 + 1];
         u(Ue, v(ee.e, ee.part, Ue, Ze, ce, _e), ee.W[be], k, G, O), Te[be * 2] = O[0], Te[be * 2 + 1] = O[1];
       }
     }
-    const Me = V?.update(k, G, elapsed, Tr(S.name, Z.mode === "manual" ? null : Z.expr));
-    if (Me) for (const ee of C) Me.eyes[ee.eye] && (ee.layer.alpha = 0);
+    const eyeEnd=performance.now();
     oe?.update(k, G, u, O);
     const Ee = U.pos, ve = U.rest, pe = l(k);
     for (let ee = 0; ee < Q.length; ee++)
       h(ve[ee * 2], ve[ee * 2 + 1], Q[ee], k, pe, O), Ee[ee * 2] = O[0], Ee[ee * 2 + 1] = O[1];
     q.chains.forEach((ee, ce) => Jr(ee, K[ce].mesh)), a.length && j.deform();
     const fe = n.view.irisTravel ?? 7;
+    const drawStart = performance.now();
     T.draw({
       angleX: k.angleX,
       angleY: k.angleY,
@@ -2802,6 +2819,7 @@ async function Kr(e, t) {
       originalAlpha: 0,
       joints: []
     });
+    frameStats = {baseVertices:N.length,eyeVertices:C.reduce((sum,eye)=>sum+eye.W.length,0),physicsMs:Math.round((physicsEnd-begin)*10)/10,baseMs:Math.round((baseEnd-physicsEnd)*10)/10,eyeMs:Math.round((eyeEnd-baseEnd)*10)/10,deformMs:Math.round((drawStart-begin)*10)/10,drawMs:Math.round((performance.now()-drawStart)*10)/10};
   }
   let L = 0, J = performance.now(), W = !1;
   const re = (A) => {
@@ -2897,6 +2915,7 @@ async function Kr(e, t) {
         if (A === 0) z(0);
         else for (let G = 0; G < Math.round(A * k); G++) z(1 / k);
     },
+    getFrameStats() { return {...frameStats}; },
     /** Stable physics substeps, with mesh deformation and GPU submission only once. */
     advanceFrame(seconds) {
       if (W || !Number.isFinite(seconds) || seconds < 0) return;

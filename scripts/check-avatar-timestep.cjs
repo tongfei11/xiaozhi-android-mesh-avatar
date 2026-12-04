@@ -7,8 +7,8 @@ const loop = source.slice(source.indexOf('function animate('), source.indexOf('f
 const calls = [];
 const context = vm.createContext({
   requestAnimationFrame: () => 1, document: { hidden: false },
-  avatar: { advanceFrame: seconds => calls.push([seconds, 60]) },
-  frame: 0, last: 0, speaking: false,
+  avatar: { getFrameStats:()=>({}), advanceFrame: seconds => calls.push([seconds, 60]) },
+  frame: 0, last: 0, speaking: false, sampleStart:0, samples:[], deadline:0, callbacks:0, performance:{now:()=>0}, notify:()=>{},
 });
 vm.runInContext(loop, context);
 for (const time of [100, 150, 250, 400, 5400, 5450]) context.animate(time);
@@ -21,3 +21,10 @@ context.speaking = true;
 context.animate(5470);
 assert.equal(calls.at(-1)[1], 60);
 console.log('Avatar timestep: idle, speaking, slow frames and 5s stall passed');
+calls.length=0;context.last=0;context.sampleStart=0;context.samples=[];context.deadline=0;context.speaking=false;
+for(let frame=0;frame<60;frame++) context.animate(100+frame*1000/60);
+assert.equal(calls.length,30,'idle schedules 30 frames per second on a 60Hz display');
+
+calls.length=0;context.last=0;context.deadline=0;context.sampleStart=0;context.samples=[];
+for(let frame=0;frame<60;frame++) context.animate(100+frame*1000/30+(frame%2?-.9:0));
+assert(calls.length>=58,'slightly jittery 30Hz callbacks must not halve idle FPS');

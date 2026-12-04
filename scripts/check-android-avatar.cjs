@@ -50,8 +50,9 @@ async function main() {
       const canvas = document.createElement('canvas');
       canvas.style.cssText = 'width:480px;height:480px';
       document.body.append(canvas);
-      const model = await loadMeshAvatar(canvas, '/avatar/test.mavatar', {manual:true});
+      const model = await loadMeshAvatar(canvas, '/avatar/test.mavatar', {manual:true,performanceMode:true});
       const gl = canvas.getContext('webgl2');
+      if(gl.getContextAttributes().antialias) throw new Error('Lightweight renderer enabled MSAA');
       let draws = 0;
       const clear = gl.clear.bind(gl);
       gl.clear = (...args) => { draws++; return clear(...args); };
