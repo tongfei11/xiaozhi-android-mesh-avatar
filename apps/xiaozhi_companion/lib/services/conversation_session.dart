@@ -73,6 +73,23 @@ class ConversationSession extends ChangeNotifier {
   }
 
   int inputP90 = 0;
+  int _captureFrames = 0, _speechFrames = 0, _peakP90 = 0, _sentPackets = 0;
+  DateTime _captureSampleStart = DateTime.now();
+  void _captureDiagnostics(bool speech) {
+    _captureFrames++;
+    if (speech) _speechFrames++;
+    if (inputP90 > _peakP90) _peakP90 = inputP90;
+    if (DateTime.now().difference(_captureSampleStart).inSeconds < 2) return;
+    debugPrint(
+      'Audio capture: connected=$connected awake=$awake frames=$_captureFrames speech=$_speechFrames peakP90=$_peakP90 startP90=$effectiveStartP90 active=${_gate.active} playback=$playing receiving=$_receiving sentPackets=$_sentPackets',
+    );
+    _captureFrames = 0;
+    _speechFrames = 0;
+    _peakP90 = 0;
+    _sentPackets = 0;
+    _captureSampleStart = DateTime.now();
+  }
+
   int _inputThreshold = 1600;
   int get inputThreshold => _inputThreshold;
   int get effectiveStartP90 => (_gate.startLevel * 32768).ceil();
@@ -336,6 +353,7 @@ class ConversationSession extends ChangeNotifier {
       final j = event.data as Map<String, dynamic>;
       switch (j['type']) {
         case 'stt':
+          debugPrint('Audio STT received');
           _append('user', j['text'] as String? ?? '');
         case 'tts':
           if (j['state'] == 'stop') {
@@ -409,6 +427,7 @@ class ConversationSession extends ChangeNotifier {
       final bytes = j['pcm'] as Uint8List;
       final level = (j['p90'] as num? ?? 0).toDouble();
       inputP90 = (level * 32768).round();
+      _captureDiagnostics(j['speech'] == true);
       if (!awake) {
         // Keyword recognition needs complete syllables, including quiet onsets.
         // The conversation gate only controls uploads after wake-up.
@@ -483,6 +502,7 @@ class ConversationSession extends ChangeNotifier {
       final frame = Int16List.fromList(_pcm.sublist(0, 960));
       _pcm.removeRange(0, 960);
       _socket!.sendBinaryMessage(_codec.encode(frame));
+      _sentPackets++;
     }
   }
 

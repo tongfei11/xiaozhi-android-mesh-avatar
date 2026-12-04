@@ -6,14 +6,14 @@ const cores=navigator.hardwareConcurrency||4, memory=navigator.deviceMemory||4;
 // Conservative defaults when WebView does not expose memory capacity.
 const quality=cores<=4||memory<=2?'low':cores>=8&&memory>=8?'high':'balanced';
 let avatar, serial=0, frame=0, last=0, speaking=false, paused=false;
-let sampleStart=0, samples=[], modeSamples=[], deadline=0, callbacks=0;
+let sampleStart=0, samples=[], modeSamples=[], deadline=0, callbacks=0, lastWork=8;
 function stopFrames(){sampleStart=0;samples=[];modeSamples=[];deadline=0;callbacks=0;if(frame)cancelAnimationFrame(frame);frame=0;last=0;}
 function animate(now){
  frame=requestAnimationFrame(animate);
  if(!avatar||document.hidden)return;
  const period=1000/(speaking?30:24);
  callbacks++;
- if(deadline&&now+2<deadline)return;
+ if(deadline&&now+Math.min(period*.45,lastWork+2)<deadline)return;
  deadline=!deadline||now-deadline>period?now+period:deadline+period;
  // Keep spring integration stable even when this device misses frames.
  const deltaMs=last?Math.max(0,now-last):1000/60;
@@ -21,6 +21,7 @@ function animate(now){
  last=now;
  const begin=performance.now();avatar.advanceFrame(seconds);
  samples.push(performance.now()-begin);
+ lastWork=lastWork*.8+samples.at(-1)*.2;
  modeSamples.push({mode:speaking?'speaking':'idle',dt:deltaMs,work:samples.at(-1)});
  if(!sampleStart)sampleStart=now;
  if(now-sampleStart>=5000){

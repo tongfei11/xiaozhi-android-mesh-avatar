@@ -43,6 +43,8 @@ class CompanionAudio(context: Context, messenger: BinaryMessenger) : AutoCloseab
     private data class Cue(val end: Long, val rms: Double)
     private val cues = ArrayDeque<Cue>()
     private var written = 0L
+    private var bufferedSince = 0L
+    private var lastBufferLog = 0L
     private var lastPlaying = false
     private var meterTask: ScheduledFuture<*>? = null
     private var focus: AudioFocusRequest? = null
@@ -116,10 +118,10 @@ class CompanionAudio(context: Context, messenger: BinaryMessenger) : AutoCloseab
         val output = AudioTrack.Builder().setAudioAttributes(attributes)
             .setAudioFormat(AudioFormat.Builder().setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                 .setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
-            .setBufferSizeInBytes(maxOf(min, rate * 2 * 120 / 1000))
+            .setBufferSizeInBytes(maxOf(min, rate * 2 * 300 / 1000))
             .setTransferMode(AudioTrack.MODE_STREAM).build()
         check(output.state == AudioTrack.STATE_INITIALIZED) { "扬声器初始化失败" }
-        synchronized(lock) { track = output; written = 0; cues.clear(); output.play() }
+        synchronized(lock) { track = output; written = 0; bufferedSince = 0; cues.clear() }
     }
     @Suppress("MissingPermission")
     private fun startCapture(): Map<String, Any> {
@@ -184,15 +186,19 @@ class CompanionAudio(context: Context, messenger: BinaryMessenger) : AutoCloseab
                 var offset = 0
                 while (offset < bytes.size && epoch == generation.get()) {
                     val count = minOf(sampleRate * 2 / 50, bytes.size - offset)
-                    val piece = bytes.copyOfRange(offset, offset + count)
                     val n = synchronized(lock) {
                         if (epoch != generation.get()) return@execute
-                        output.write(piece, 0, piece.size, AudioTrack.WRITE_BLOCKING)
+                        // Never hold the meter/flush lock through a blocking AudioTrack write.
+                        val accepted = output.write(bytes, offset, count, AudioTrack.WRITE_NON_BLOCKING)
+                        if (accepted > 0) {
+                            if (bufferedSince == 0L) bufferedSince = android.os.SystemClock.elapsedRealtime()
+                            written += accepted / 2
+                            cues.add(Cue(written, rms(bytes.copyOfRange(offset, offset + accepted))))
+                        }
+                        accepted
                     }
-                    if (n <= 0) break
-                    synchronized(lock) {
-                        if (epoch == generation.get()) { written += n / 2; cues.add(Cue(written, rms(piece))) }
-                    }
+                    if (n < 0) break
+                    if (n == 0) { Thread.sleep(4); continue }
                     offset += n
                 }
             } catch (_: Exception) { emit(mapOf("type" to "error", "message" to "音频播放失败")) }
@@ -202,8 +208,8 @@ class CompanionAudio(context: Context, messenger: BinaryMessenger) : AutoCloseab
     fun flush(epoch: Int? = null) {
         generation.set(epoch ?: generation.get() + 1)
         synchronized(lock) {
-            try { track?.pause(); track?.flush(); track?.play() } catch (_: Exception) { }
-            cues.clear(); written = 0; lastPlaying = false
+            try { track?.pause(); track?.flush() } catch (_: Exception) { }
+            cues.clear(); written = 0; bufferedSince = 0; lastPlaying = false
             meterTask?.cancel(false); meterTask = null
         }
         emit(mapOf("type" to "playback", "level" to 0.0, "playing" to false, "generation" to generation.get()))
@@ -213,10 +219,22 @@ class CompanionAudio(context: Context, messenger: BinaryMessenger) : AutoCloseab
         synchronized(lock) {
             val output = track ?: return
             try {
+                val now = android.os.SystemClock.elapsedRealtime()
                 val head = output.playbackHeadPosition.toLong() and 0xffffffffL
+                if (output.playState != AudioTrack.PLAYSTATE_PLAYING) {
+                    val buffered = (written - head).coerceAtLeast(0)
+                    if (buffered > 0 && (buffered >= sampleRate * 120 / 1000 ||
+                            (bufferedSince > 0 && now - bufferedSince >= 180))) output.play()
+                    else return
+                }
+                if (now - lastBufferLog >= 2000) {
+                    lastBufferLog = now
+                    android.util.Log.i("CompanionAudio", "bufferMs=${(written-head).coerceAtLeast(0)*1000/sampleRate} underruns=${output.underrunCount} pending=${pendingSamples.get()}")
+                }
                 while (cues.isNotEmpty() && cues.first.end <= head) cues.removeFirst()
                 val playing = cues.isNotEmpty() || pendingSamples.get() > 0
                 if (!playing) {
+                    output.pause(); bufferedSince = 0
                     meterTask?.cancel(false); meterTask = null
                     if (!lastPlaying) return
                 }

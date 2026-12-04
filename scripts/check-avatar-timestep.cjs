@@ -8,7 +8,7 @@ const calls = [];
 const context = vm.createContext({
   requestAnimationFrame: () => 1, document: { hidden: false },
   avatar: { getFrameStats:()=>({}), advanceFrame: seconds => calls.push([seconds, 60]) },
-  quality:"low",cores:4,memory:2,frame: 0, last: 0, speaking: false, sampleStart:0, samples:[], modeSamples:[], deadline:0, callbacks:0, performance:{now:()=>0}, notify:()=>{},
+  quality:"low",cores:4,memory:2,frame: 0, last: 0, speaking: false, sampleStart:0, samples:[], modeSamples:[], deadline:0, callbacks:0,lastWork:0, performance:{now:()=>0}, notify:()=>{},
 });
 vm.runInContext(loop, context);
 for (const time of [100, 150, 250, 400, 5400, 5450]) context.animate(time);
@@ -33,3 +33,7 @@ for(const [cores,memory,expected] of [[4,2,'low'],[8,4,'balanced'],[8,8,'high']]
  const selected=vm.runInNewContext(profileSource+'quality',{navigator:{hardwareConcurrency:cores,deviceMemory:memory}});
  assert.equal(selected,expected);
 }
+calls.length=0;context.last=0;context.deadline=0;context.sampleStart=0;context.samples=[];context.modeSamples=[];context.lastWork=12;
+let fakeClock=0;context.performance.now=()=>fakeClock+=12;
+for(let frame=0;frame<60;frame++)context.animate(100+frame*1000/30);
+assert(calls.length>=47&&calls.length<=50,'render lead sustains 24fps under a 12ms workload on 30Hz callbacks');
