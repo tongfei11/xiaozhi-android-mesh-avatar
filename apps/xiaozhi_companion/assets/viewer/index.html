@@ -11,7 +11,7 @@ function animate(now){
  if(last&&now-last<period-.5)return;
  // Keep spring integration stable even when this device misses frames.
  const seconds=last?Math.max(0,Math.min(.05,(now-last)/1000)):1/60;
- last=now;avatar.advance(seconds,60);
+ last=now;avatar.advanceFrame(seconds);
 }
 function startFrames(){if(avatar&&!frame&&!paused&&!document.hidden)frame=requestAnimationFrame(animate);}
 document.addEventListener('visibilitychange',()=>document.hidden?stopFrames():startFrames());

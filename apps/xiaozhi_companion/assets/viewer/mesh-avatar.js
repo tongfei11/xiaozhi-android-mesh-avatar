@@ -2755,8 +2755,11 @@ async function Kr(e, t) {
     const G = S.apply(k, A), ie = R ? G : k;
     return M = ie, ie;
   }
-  function z(A) {
-    const k = B(A), G = q.step(k, A), ie = F.pos, le = F.rest;
+  function z(A, render = !0, elapsed = A) {
+    const k = B(A), G = q.step(k, A);
+    a.length && j.step(k, A, G);
+    if (!render) return;
+    const ie = F.pos, le = F.rest;
     for (let ee = 0; ee < N.length; ee++)
       u(le[ee * 2], le[ee * 2 + 1], N[ee], k, G, O), ie[ee * 2] = O[0], ie[ee * 2 + 1] = O[1];
     const ge = (ee, ce) => V?.eyesDrawn[ce] ? 1 : ee;
@@ -2769,13 +2772,13 @@ async function Kr(e, t) {
         u(Ue, v(ee.e, ee.part, Ue, Ze, ce, _e), ee.W[be], k, G, O), Te[be * 2] = O[0], Te[be * 2 + 1] = O[1];
       }
     }
-    const Me = V?.update(k, G, A, Tr(S.name, Z.mode === "manual" ? null : Z.expr));
+    const Me = V?.update(k, G, elapsed, Tr(S.name, Z.mode === "manual" ? null : Z.expr));
     if (Me) for (const ee of C) Me.eyes[ee.eye] && (ee.layer.alpha = 0);
     oe?.update(k, G, u, O);
     const Ee = U.pos, ve = U.rest, pe = l(k);
     for (let ee = 0; ee < Q.length; ee++)
       h(ve[ee * 2], ve[ee * 2 + 1], Q[ee], k, pe, O), Ee[ee * 2] = O[0], Ee[ee * 2 + 1] = O[1];
-    q.chains.forEach((ee, ce) => Jr(ee, K[ce].mesh)), a.length && (j.step(k, A, G), j.deform());
+    q.chains.forEach((ee, ce) => Jr(ee, K[ce].mesh)), a.length && j.deform();
     const fe = n.view.irisTravel ?? 7;
     T.draw({
       angleX: k.angleX,
@@ -2893,6 +2896,14 @@ async function Kr(e, t) {
       if (!W)
         if (A === 0) z(0);
         else for (let G = 0; G < Math.round(A * k); G++) z(1 / k);
+    },
+    /** Stable physics substeps, with mesh deformation and GPU submission only once. */
+    advanceFrame(seconds) {
+      if (W || !Number.isFinite(seconds) || seconds < 0) return;
+      const elapsed = Math.min(.05, seconds);
+      const steps = Math.max(1, Math.ceil(elapsed * 60));
+      for (let step = 0; step < steps; step++)
+        z(elapsed / steps, step === steps - 1, elapsed);
     },
     /** Update motion and lip sync without drawing a hidden preview. */
     advanceParameters(A) {

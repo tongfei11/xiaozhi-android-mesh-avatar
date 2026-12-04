@@ -7,7 +7,7 @@ const loop = source.slice(source.indexOf('function animate('), source.indexOf('f
 const calls = [];
 const context = vm.createContext({
   requestAnimationFrame: () => 1, document: { hidden: false },
-  avatar: { advance: (seconds, hz) => calls.push([seconds, hz]) },
+  avatar: { advanceFrame: seconds => calls.push([seconds, 60]) },
   frame: 0, last: 0, speaking: false,
 });
 vm.runInContext(loop, context);

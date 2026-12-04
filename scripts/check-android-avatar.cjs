@@ -44,6 +44,45 @@ async function main() {
     await page.waitForFunction(() => Boolean(window.companion));
     await page.evaluate(() => window.companion.load('test'));
     assert(messages.some(m => m.type === 'loaded'), JSON.stringify(messages));
+    const work = await page.evaluate(async () => {
+      window.companion.pause();
+      const {loadMeshAvatar} = await import('/mesh-avatar.js');
+      const canvas = document.createElement('canvas');
+      canvas.style.cssText = 'width:480px;height:480px';
+      document.body.append(canvas);
+      const model = await loadMeshAvatar(canvas, '/avatar/test.mavatar', {manual:true});
+      const gl = canvas.getContext('webgl2');
+      let draws = 0;
+      const clear = gl.clear.bind(gl);
+      gl.clear = (...args) => { draws++; return clear(...args); };
+      const measure = fn => {
+        draws = 0;
+        const start = performance.now();
+        for (let i=0;i<30;i++) fn();
+        return {draws, ms: performance.now()-start};
+      };
+      const legacy = measure(() => model.advance(.05,60));
+      const single = model.advanceFrame ? measure(() => model.advanceFrame(.05)) : null;
+      model.setSpeaking(true);
+      const mouths = [];
+      for(let i=0;i<120;i++) {
+        model.setVoiceLevel(i%2 ? .8 : .1);
+        (model.advanceFrame ? dt => model.advanceFrame(dt) : dt => model.advance(dt,60))(.05);
+        mouths.push(model.getParameters().mouthOpen);
+        if(!Object.values(model.getParameters()).every(Number.isFinite))
+          throw new Error('Non-finite animation parameter after slow frames');
+      }
+      const pixels = new Uint8Array(canvas.width*canvas.height*4);
+      gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+      if(!pixels.some((value,index) => index%4===3 && value>0))
+        throw new Error('Avatar became blank after slow frames');
+      if(Math.max(...mouths)-Math.min(...mouths)<.01)
+        throw new Error('Speaking mouth does not animate');
+      model.destroy();canvas.remove();window.companion.resume();
+      return {legacy,single};
+    });
+    console.log('50ms animation workload, 30 frames:',JSON.stringify(work));
+    if(work.single) assert.equal(work.single.draws,30,'one draw per display frame');
     for (const size of [[480,480],[390,844],[1024,768]]) {
       await page.setViewportSize({width:size[0],height:size[1]});
       await page.evaluate(() => window.companion.voice(.6,true,'happy'));
