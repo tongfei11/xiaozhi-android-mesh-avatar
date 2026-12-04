@@ -50,7 +50,7 @@ async function main() {
       const canvas = document.createElement('canvas');
       canvas.style.cssText = 'width:480px;height:480px';
       document.body.append(canvas);
-      const model = await loadMeshAvatar(canvas, '/avatar/test.mavatar', {manual:true,performanceMode:true});
+      const model = await loadMeshAvatar(canvas, '/avatar/test.mavatar', {manual:true,performanceMode:true,preferOpenEyes:true});
       const gl = canvas.getContext('webgl2');
       if(gl.getContextAttributes().antialias) throw new Error('Lightweight renderer enabled MSAA');
       let draws = 0;
@@ -73,6 +73,15 @@ async function main() {
         if(!Object.values(model.getParameters()).every(Number.isFinite))
           throw new Error('Non-finite animation parameter after slow frames');
       }
+      model.setAutoIdle(false);model.setAutoMotion(false);
+      model.setEmotion('relaxed',{playMotion:false});
+      let halfFrames=0;
+      for(let i=0;i<240;i++){
+        model.advanceFrame(1/60);
+        const eye=model.getParameters().eyeROpen;
+        if(eye>.3 && eye<.75)halfFrames++;
+      }
+      if(halfFrames>36) throw new Error('Eyes linger half-open instead of blinking');
       const pixels = new Uint8Array(canvas.width*canvas.height*4);
       gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
       if(!pixels.some((value,index) => index%4===3 && value>0))

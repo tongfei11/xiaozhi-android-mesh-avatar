@@ -430,8 +430,9 @@ void main() {
       expect(session.error, isNull);
     },
   );
-  test('abnormal close during a reply remains visible', () async {
+  test('abnormal close is silent and reconnects automatically', () async {
     final session = ConversationSession(
+      reconnectDelay: const Duration(milliseconds: 40),
       codec: FakeCodec(),
       wakeDetector: FakeWake(),
       requestMicrophone: () async => true,
@@ -441,8 +442,15 @@ void main() {
     await session.sendText('意外断线');
     await peer!.close(1011, 'unexpected');
     await settle();
-    expect(session.error, contains('连接中断'));
+    expect(session.error, isNull);
+    await Future<void>.delayed(const Duration(milliseconds: 140));
+    expect(session.connected, true);
+    expect(messages.where((m) => m['type'] == 'hello').length, 2);
+    await peer!.close(1011, 'disconnect before suspension');
+    await settle();
     await session.suspend();
+    await Future<void>.delayed(const Duration(milliseconds: 140));
+    expect(messages.where((m) => m['type'] == 'hello').length, 2);
   });
   test(
     'quiet wake syllables bypass the conversation threshold without network upload',

@@ -22,6 +22,7 @@ class ConversationSession extends ChangeNotifier {
     AudioCodec? codec,
     Future<bool> Function()? requestMicrophone,
     WakeDetector? wakeDetector,
+    this.reconnectDelay = const Duration(seconds: 5),
   }) : _codec = codec ?? OpusAudioCodec(),
        _wake = wakeDetector ?? OfflineWakeDetector(),
        _requestMicrophone =
@@ -29,6 +30,37 @@ class ConversationSession extends ChangeNotifier {
            (() async => (await Permission.microphone.request()).isGranted);
   final AudioCodec _codec;
   final WakeDetector _wake;
+  final Duration reconnectDelay;
+  Timer? _retryTimer;
+  bool _allowRetry = false;
+  void _scheduleReconnect() {
+    if (_closed ||
+        !_allowRetry ||
+        _profile == null ||
+        connected ||
+        _retryTimer != null) {
+      return;
+    }
+    _retryTimer = Timer(reconnectDelay, () async {
+      _retryTimer = null;
+      if (_closed || !_allowRetry || connected) return;
+      if (connecting) {
+        _scheduleReconnect();
+        return;
+      }
+      try {
+        if (_audioReady && _socket != null) {
+          await _ensureConnected();
+        } else {
+          await connect(_profile!, _token);
+        }
+      } catch (_) {
+        if (!_closed && _allowRetry) error = null;
+      }
+      _scheduleReconnect();
+    });
+  }
+
   bool awake = false;
   AgentProfile? _profile;
   String _token = '';
@@ -77,7 +109,10 @@ class ConversationSession extends ChangeNotifier {
       await _ensureConnected();
       wakeUp();
     } catch (_) {
-      if (!_closed && owner == _owner) reportError('连接恢复失败，请检查网络后重试');
+      if (!_closed && owner == _owner) {
+        error = null;
+        _scheduleReconnect();
+      }
     }
   }
 
@@ -178,12 +213,17 @@ class ConversationSession extends ChangeNotifier {
           ? '正在聆听'
           : playing || _receiving
           ? '正在说话'
+          : _awaitingResponse
+          ? '正在等待回复'
           : micEnabled
           ? awake
               ? '已唤醒，可以说话了'
               : '说「你好小智」唤醒'
           : '麦克风已关闭';
   Future<void> connect(AgentProfile profile, String token) async {
+    _allowRetry = true;
+    _retryTimer?.cancel();
+    _retryTimer = null;
     final owner = ++_owner;
     await _release();
     if (owner != _owner || _closed) return;
@@ -254,10 +294,8 @@ class ConversationSession extends ChangeNotifier {
       if (owner != _owner || _closed) return;
       await _release();
       connecting = false;
-      error =
-          failure is StateError
-              ? failure.message.toString()
-              : '连接失败，请检查网络、地址和认证后重试';
+      error = null;
+      _scheduleReconnect();
       notifyListeners();
     }
   }
@@ -331,31 +369,15 @@ class ConversationSession extends ChangeNotifier {
       }
     } else if (event.type == XiaozhiEventType.disconnected ||
         event.type == XiaozhiEventType.error) {
-      final normalClose =
-          event.type == XiaozhiEventType.disconnected &&
-          event.data is Map &&
-          [1000, 1001].contains((event.data as Map)['code']);
-      final idle =
-          _audioReady &&
-          !_gate.active &&
-          !playing &&
-          !_receiving &&
-          !_awaitingResponse;
       connected = false;
-      if (idle || normalClose) {
-        awake = false;
-        error = null;
-        _gate.reset();
-        _preRoll.clear();
-        _pcm.clear();
-        _wake.reset();
-        unawaited(_flush());
-        notifyListeners();
-        return;
-      }
-      error = '连接中断，请点重试';
-      unawaited(setMic(false));
+      awake = false;
+      error = null;
+      _gate.reset();
+      _preRoll.clear();
+      _pcm.clear();
+      _wake.reset();
       unawaited(_flush());
+      _scheduleReconnect();
       notifyListeners();
     }
   }
@@ -568,6 +590,9 @@ class ConversationSession extends ChangeNotifier {
   }
 
   Future<void> suspend() async {
+    _allowRetry = false;
+    _retryTimer?.cancel();
+    _retryTimer = null;
     ++_owner;
     connecting = false;
     error = null;
@@ -578,6 +603,8 @@ class ConversationSession extends ChangeNotifier {
 
   @override
   void dispose() {
+    _allowRetry = false;
+    _retryTimer?.cancel();
     _closed = true;
     ++_owner;
     unawaited(_release());

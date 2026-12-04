@@ -3,25 +3,32 @@
 <body><canvas id="avatar"></canvas><script type="module">
 import {loadMeshAvatar} from './mesh-avatar.js';
 let avatar, serial=0, frame=0, last=0, speaking=false, paused=false;
-let sampleStart=0, samples=[], deadline=0, callbacks=0;
-function stopFrames(){sampleStart=0;samples=[];deadline=0;callbacks=0;if(frame)cancelAnimationFrame(frame);frame=0;last=0;}
+let sampleStart=0, samples=[], modeSamples=[], deadline=0, callbacks=0;
+function stopFrames(){sampleStart=0;samples=[];modeSamples=[];deadline=0;callbacks=0;if(frame)cancelAnimationFrame(frame);frame=0;last=0;}
 function animate(now){
  frame=requestAnimationFrame(animate);
  if(!avatar||document.hidden)return;
- const period=1000/(speaking?60:30);
+ const period=1000/60;
  callbacks++;
  if(deadline&&now+2<deadline)return;
  deadline=!deadline||now-deadline>period?now+period:deadline+period;
  // Keep spring integration stable even when this device misses frames.
+ const deltaMs=last?Math.max(0,now-last):1000/60;
  const seconds=last?Math.max(0,Math.min(.05,(now-last)/1000)):1/60;
  last=now;
  const begin=performance.now();avatar.advanceFrame(seconds);
  samples.push(performance.now()-begin);
+ modeSamples.push({mode:speaking?'speaking':'idle',dt:deltaMs,work:samples.at(-1)});
  if(!sampleStart)sampleStart=now;
  if(now-sampleStart>=5000){
-   const sorted=[...samples].sort((a,b)=>a-b);
-   notify('performance',JSON.stringify({mode:speaking?'speaking':'idle',...avatar.getFrameStats(),rafFps:Math.round(callbacks*10000/(now-sampleStart))/10,fps:Math.round((samples.length-1)*10000/(now-sampleStart))/10,meanMs:Math.round(samples.reduce((a,b)=>a+b,0)/samples.length*10)/10,p95Ms:Math.round(sorted[Math.floor(sorted.length*.95)]*10)/10}));
-   sampleStart=now;samples=[];callbacks=0;
+   for(const mode of ['idle','speaking']){
+     const data=modeSamples.filter(sample=>sample.mode===mode);
+     if(data.length<2)continue;
+     const sorted=data.map(sample=>sample.work).sort((a,b)=>a-b);
+     const activeMs=data.reduce((sum,sample)=>sum+sample.dt,0);
+     notify('performance',JSON.stringify({mode,...avatar.getFrameStats(),rafFps:Math.round(callbacks*10000/(now-sampleStart))/10,fps:Math.round(data.length*10000/activeMs)/10,meanMs:Math.round(sorted.reduce((a,b)=>a+b,0)/sorted.length*10)/10,p95Ms:Math.round(sorted[Math.floor(sorted.length*.95)]*10)/10}));
+   }
+   sampleStart=now;samples=[];modeSamples=[];callbacks=0;
  }
 }
 function startFrames(){if(avatar&&!frame&&!paused&&!document.hidden)frame=requestAnimationFrame(animate);}
@@ -32,13 +39,13 @@ window.companion={
    const current=++serial;
    stopFrames();avatar?.destroy();avatar=null;
    try{
-     const next=await loadMeshAvatar(document.querySelector('canvas'),`/avatar/${encodeURIComponent(id)}.mavatar`,{manual:true,performanceMode:true,padTop:.035,padSide:.08});
+     const next=await loadMeshAvatar(document.querySelector('canvas'),`/avatar/${encodeURIComponent(id)}.mavatar`,{manual:true,performanceMode:true,preferOpenEyes:true,padTop:.035,padSide:.08});
      if(current!==serial){next.destroy();return;}
      avatar=next;avatar.setAutoIdle(true);avatar.setAutoMotion(true);startFrames();notify('loaded');
    }catch(error){notify('error',String(error?.message||error));}
  },
  voice(level,isSpeaking,emotion){
-   if(speaking!==Boolean(isSpeaking)){sampleStart=0;samples=[];deadline=0;callbacks=0;}
+   if(speaking!==Boolean(isSpeaking))deadline=0;
    speaking=Boolean(isSpeaking);
    if(!avatar)return;
    avatar.setVoiceLevel(Math.max(0,Math.min(1,level)));avatar.setSpeaking(speaking);

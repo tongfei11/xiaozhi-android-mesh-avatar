@@ -2547,6 +2547,12 @@ class Pr {
       for (const d of ["mouthOpen", "mouthForm", "blush", "browY", "browAngle"])
         d in o && c(d, d === "mouthOpen" || d === "blush" ? Math.max(0, o[d]) : o[d]);
     }
+    if (this.preferOpenEyes && this.mode !== "manual" && h > 0) {
+      for (const key of ['eyeROpen','eyeLOpen']) {
+        const openness = l[key] / h;
+        if (openness > .3 && openness < .98) l[key] = h;
+      }
+    }
     const f = this.speechMouth(t);
     return f ? (this.lipOpen = f[0], this.lipForm = f[1]) : this.lipOpen !== null && !this.speaking && !this.kana && (this.lipOpen = null), this.lipOpen !== null && (l.mouthOpen = Math.max(l.mouthOpen * 0.3, this.lipOpen), l.mouthForm = ke(this.lipForm, -1, 1)), this.P = l, l;
   }
@@ -2747,6 +2753,7 @@ async function Kr(e, t) {
   for (let A = 0; A < U.rest.length / 2; A++) Q.push(m(U.rest[A * 2], U.rest[A * 2 + 1]));
   n.hand && T.addLayer("hand", $.hand, U);
   const q = new d(), Z = new Pr(n.view.gazeCenter ?? [n.head.cx, n.head.cy], !!n.legs, n.arms ? n : null);
+  Z.preferOpenEyes = !!t.preferOpenEyes;
   t.lipSync !== void 0 && Z.setLipSync(t.lipSync);
   const se = /* @__PURE__ */ new Set();
   Z.onMotion = (A) => {
