@@ -102,6 +102,7 @@ class ConversationSession extends ChangeNotifier {
   }
 
   DateTime _lastActivity = DateTime.now();
+  DateTime _lastPlaybackNotification = DateTime.fromMillisecondsSinceEpoch(0);
   Duration idleTimeout = const Duration(seconds: 30);
   void wakeUp() {
     if (!micEnabled || _closed || awake || connecting) return;
@@ -420,10 +421,16 @@ class ConversationSession extends ChangeNotifier {
       playing = j['playing'] == true;
       voiceLevel =
           playing ? ((j['level'] as num).toDouble() * 5).clamp(0, 1) : 0;
-      if (currentCaption?.text != previousCaption ||
+      final now = DateTime.now();
+      final semanticChange =
+          currentCaption?.text != previousCaption || playing != previousPlaying;
+      final animationChange =
           captionProgress != previousProgress ||
-          playing != previousPlaying ||
-          (voiceLevel - previousLevel).abs() >= .015) {
+          (voiceLevel - previousLevel).abs() >= .015;
+      if (semanticChange ||
+          (animationChange &&
+              now.difference(_lastPlaybackNotification).inMilliseconds >= 80)) {
+        _lastPlaybackNotification = now;
         notifyListeners();
       }
     } else if (j['type'] == 'capture' && _audioReady && micEnabled) {

@@ -334,6 +334,38 @@ void main() {
       await session.suspend();
     },
   );
+  test(
+    'playback values stay current while UI notifications are bounded',
+    () async {
+      final session = ConversationSession(
+        codec: FakeCodec(),
+        wakeDetector: FakeWake(),
+        requestMicrophone: () async => true,
+      );
+      addTearDown(session.dispose);
+      await session.connect(profile(), '');
+      var notices = 0;
+      session.addListener(() => notices++);
+      for (final level in [.02, .03, .04]) {
+        await audio({
+          'type': 'playback',
+          'level': level,
+          'playing': true,
+          'positionMs': 0,
+        });
+      }
+      expect(notices, 1);
+      expect(session.voiceLevel, .2);
+      await audio({
+        'type': 'playback',
+        'level': 0,
+        'playing': false,
+        'positionMs': 0,
+      });
+      expect(notices, 2);
+      await session.suspend();
+    },
+  );
   test('waiting for a reply is not mistaken for idle timeout', () async {
     final session = ConversationSession(
       codec: FakeCodec(),
@@ -366,6 +398,8 @@ void main() {
       await session.connect(profile(), '');
       wake.detected!();
       expect(session.awake, true);
+      peer!.add(jsonEncode({'type': 'tts', 'state': 'stop'}));
+      await settle();
       session.idleTimeout = Duration.zero;
       await audio({
         'type': 'capture',
