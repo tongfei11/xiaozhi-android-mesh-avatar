@@ -2,13 +2,16 @@
 <style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}canvas{width:100%;height:100%;display:block;-webkit-tap-highlight-color:transparent}</style></head>
 <body><canvas id="avatar"></canvas><script type="module">
 import {loadMeshAvatar} from './mesh-avatar.js';
+const cores=navigator.hardwareConcurrency||4, memory=navigator.deviceMemory||4;
+// Conservative defaults when WebView does not expose memory capacity.
+const quality=cores<=4||memory<=2?'low':cores>=8&&memory>=8?'high':'balanced';
 let avatar, serial=0, frame=0, last=0, speaking=false, paused=false;
 let sampleStart=0, samples=[], modeSamples=[], deadline=0, callbacks=0;
 function stopFrames(){sampleStart=0;samples=[];modeSamples=[];deadline=0;callbacks=0;if(frame)cancelAnimationFrame(frame);frame=0;last=0;}
 function animate(now){
  frame=requestAnimationFrame(animate);
  if(!avatar||document.hidden)return;
- const period=1000/60;
+ const period=1000/(speaking?30:24);
  callbacks++;
  if(deadline&&now+2<deadline)return;
  deadline=!deadline||now-deadline>period?now+period:deadline+period;
@@ -26,7 +29,7 @@ function animate(now){
      if(data.length<2)continue;
      const sorted=data.map(sample=>sample.work).sort((a,b)=>a-b);
      const activeMs=data.reduce((sum,sample)=>sum+sample.dt,0);
-     notify('performance',JSON.stringify({mode,...avatar.getFrameStats(),rafFps:Math.round(callbacks*10000/(now-sampleStart))/10,fps:Math.round(data.length*10000/activeMs)/10,meanMs:Math.round(sorted.reduce((a,b)=>a+b,0)/sorted.length*10)/10,p95Ms:Math.round(sorted[Math.floor(sorted.length*.95)]*10)/10}));
+     notify('performance',JSON.stringify({mode,quality,cores,memory,...avatar.getFrameStats(),rafFps:Math.round(callbacks*10000/(now-sampleStart))/10,fps:Math.round(data.length*10000/activeMs)/10,meanMs:Math.round(sorted.reduce((a,b)=>a+b,0)/sorted.length*10)/10,p95Ms:Math.round(sorted[Math.floor(sorted.length*.95)]*10)/10}));
    }
    sampleStart=now;samples=[];modeSamples=[];callbacks=0;
  }
@@ -39,7 +42,7 @@ window.companion={
    const current=++serial;
    stopFrames();avatar?.destroy();avatar=null;
    try{
-     const next=await loadMeshAvatar(document.querySelector('canvas'),`/avatar/${encodeURIComponent(id)}.mavatar`,{manual:true,performanceMode:true,preferOpenEyes:true,padTop:.035,padSide:.08});
+     const next=await loadMeshAvatar(document.querySelector('canvas'),`/avatar/${encodeURIComponent(id)}.mavatar`,{manual:true,quality,preferOpenEyes:true,padTop:.035,padSide:.08});
      if(current!==serial){next.destroy();return;}
      avatar=next;avatar.setAutoIdle(true);avatar.setAutoMotion(true);startFrames();notify('loaded');
    }catch(error){notify('error',String(error?.message||error));}

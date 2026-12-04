@@ -1159,8 +1159,8 @@ function vr(e, t) {
   class p {
     // padTop / padSide: margin around the image, as a share of its height / width. A negative
     // padTop pushes the top of the image above the canvas (hides a cut-off top edge).
-    constructor(w, { padTop: a = 0, padSide: g = 0, fit: x = "contain", performanceMode = false } = {}) {
-      this.pixelRatio = performanceMode ? 1 : 2;
+    constructor(w, { padTop: a = 0, padSide: g = 0, fit: x = "contain", performanceMode = false, pixelRatio } = {}) {
+      this.pixelRatio = pixelRatio ?? (performanceMode ? 1 : 2);
       this.pad = { top: a, side: g }, this.fit = x;
       const b = w.getContext("webgl2", { premultipliedAlpha: !0, antialias: this.pixelRatio > 1, alpha: !0, preserveDrawingBuffer: !1 });
       if (!b) throw new Error("WebGL2 is not available");
@@ -2681,14 +2681,17 @@ async function Kr(e, t) {
   if (!t.assets && t.assetsBase === void 0)
     throw new Error("createMeshAvatar requires assets or assetsBase.");
   const n = {...t.rig, mesh:{...t.rig.mesh}};
-  if(t.performanceMode) {
+  const quality = t.quality ?? (t.performanceMode ? 'low' : 'high');
+  const broadScale = quality === 'low' ? 6 : quality === 'balanced' ? 2 : 1;
+  const eyeScale = quality === 'low' ? 6 : quality === 'balanced' ? 2 : 1;
+  if(broadScale > 1) {
     // Use fewer deformation vertices while retaining full-resolution artwork.
     for(const key of ['baseCell','clothCell','tasselCell','handCell'])
-      if(n.mesh[key]) n.mesh[key] *= 4;
+      if(n.mesh[key]) n.mesh[key] *= broadScale;
     for(const key of ['eyeCell','eyeBallCell'])
-      if(n.mesh[key]) n.mesh[key] *= 4;
-    if(n.mesh.spriteCell) n.mesh.spriteCell *= 2;
-    if(n.mesh.fine) n.mesh.fine = {...n.mesh.fine,cell:n.mesh.fine.cell*4};
+      if(n.mesh[key]) n.mesh[key] *= eyeScale;
+    if(n.mesh.spriteCell) n.mesh.spriteCell *= quality === 'low' ? 3 : 2;
+    if(n.mesh.fine) n.mesh.fine = {...n.mesh.fine,cell:n.mesh.fine.cell*broadScale};
   }
   const r = or(n), {
     IMG: o,
@@ -2709,7 +2712,7 @@ async function Kr(e, t) {
     return `${x}${A}${k === void 0 ? "" : `?b=${k}`}`;
   }, E = await $t(b("layers.json")), X = [a.length ? "base_cloth" : "base", ...n.hand ? ["hand"] : [], ...f.map((A) => A.name), ...a.map((A) => `cloth_${A.name}`), ...[0, 1].flatMap((A) => Mn.map((k) => `eye${A}_${k}`)), "hairmask"], $ = Object.fromEntries(await Promise.all(X.map(async (A) => [A, await Yt(b(`${A}.png`, E.build))])));
   a.length && ($.base = $.base_cloth);
-  const Y = Yn($.hairmask, 0), D = (A, k) => Y[Math.min(o.h - 1, Math.max(0, Math.round(k))) * o.w + Math.min(o.w - 1, Math.max(0, Math.round(A)))] / 255, T = new c(e, { padTop: t.padTop ?? n.view.padTop, padSide: t.padSide ?? n.view.padSide, fit: t.fit, performanceMode: t.performanceMode }), H = { base: [0, 0, o.w, o.h], ...E.layers }, j = new w(), I = (A) => {
+  const Y = Yn($.hairmask, 0), D = (A, k) => Y[Math.min(o.h - 1, Math.max(0, Math.round(k))) * o.w + Math.min(o.w - 1, Math.max(0, Math.round(A)))] / 255, T = new c(e, { padTop: t.padTop ?? n.view.padTop, padSide: t.padSide ?? n.view.padSide, fit: t.fit, performanceMode: quality !== 'high', pixelRatio: quality === 'low' ? .85 : quality === 'balanced' ? 1.25 : 2 }), H = { base: [0, 0, o.w, o.h], ...E.layers }, j = new w(), I = (A) => {
     const k = `cloth_${A.name}`, G = p(H[k], n.mesh.clothCell ?? 8, We($[k]), $[k].width);
     j.attach(A.name, G), T.addLayer(k, $[k], G);
   };
