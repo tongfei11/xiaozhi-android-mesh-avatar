@@ -10,6 +10,25 @@ import 'package:xiaozhi_companion/services/app_store.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test(
+    'phone threshold migrates the legacy default and preserves later adjustment',
+    () async {
+      SharedPreferences.setMockInitialValues({
+        'inputP90Threshold': 1600,
+        'seedImported': true,
+        'seedRevision': 'pink-elf-earring-0004',
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final dir = await Directory.systemTemp.createTemp('phone-threshold-');
+      addTearDown(() => dir.delete(recursive: true));
+      final store = AppStore(prefs, dir);
+      await store.load();
+      expect(prefs.getInt('inputP90Threshold'), 1000);
+      await prefs.setInt('inputP90Threshold', 1200);
+      await store.load();
+      expect(prefs.getInt('inputP90Threshold'), 1200);
+    },
+  );
   test('custom URL and MAC validation, official binding is mandatory', () {
     final p = AgentProfile.fresh().copyWith(
       url: 'ws://192.168.1.2:8000/xiaozhi/v1/',

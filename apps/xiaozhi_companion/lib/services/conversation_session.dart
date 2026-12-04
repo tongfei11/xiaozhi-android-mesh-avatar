@@ -90,7 +90,8 @@ class ConversationSession extends ChangeNotifier {
     _captureSampleStart = DateTime.now();
   }
 
-  int _inputThreshold = 1600;
+  static const defaultInputThreshold = TurnGate.defaultP90;
+  int _inputThreshold = defaultInputThreshold;
   int get inputThreshold => _inputThreshold;
   int get effectiveStartP90 => (_gate.startLevel * 32768).ceil();
   int get effectiveContinueP90 => (_gate.continuationLevel * 32768).ceil();
@@ -351,6 +352,9 @@ class ConversationSession extends ChangeNotifier {
       }
     } else if (event.type == XiaozhiEventType.message) {
       final j = event.data as Map<String, dynamic>;
+      if (['tts', 'error'].contains(j['type'])) {
+        debugPrint('Audio protocol: type=${j['type']} state=${j['state']}');
+      }
       switch (j['type']) {
         case 'stt':
           debugPrint('Audio STT received');
@@ -437,6 +441,7 @@ class ConversationSession extends ChangeNotifier {
       if (!_gate.active &&
           !playing &&
           !_receiving &&
+          !_awaitingResponse &&
           DateTime.now().difference(_lastActivity) > idleTimeout) {
         unawaited(sleep());
         return;

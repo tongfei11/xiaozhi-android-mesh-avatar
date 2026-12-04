@@ -3,7 +3,8 @@ enum TurnAction { none, start, audio, stop }
 /// P90 of each 60ms signed PCM16 frame, normalized by 32768.
 /// WebRTC VAD is additional confirmation; every amplitude threshold uses P90.
 class TurnGate {
-  double minimumLevel = 1600 / 32768;
+  static const defaultP90 = 1000;
+  double minimumLevel = defaultP90 / 32768;
   bool active = false;
   int _attack = 0, _silence = 0;
   double _noise = .002;

@@ -146,7 +146,7 @@ class _AudioControlsDialogState extends State<AudioControlsDialog> {
                   ),
             ),
             const Text(
-              '人物页才检测收音，这里显示最近读数。门槛越高，越能忽略远处或较小的声音；过高会漏掉轻声。默认开句 1600，收尾 1200；底噪升高时门槛自动上调。',
+              '人物页才检测收音，这里显示最近读数。门槛越高，越能忽略远处或较小的声音；过高会漏掉轻声。手机默认开句 1000，收尾 750；底噪升高时门槛自动上调。',
               style: TextStyle(fontSize: 12),
             ),
           ],

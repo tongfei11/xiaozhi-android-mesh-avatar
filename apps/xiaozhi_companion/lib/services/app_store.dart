@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import '../models/profile.dart';
+import 'turn_gate.dart';
 
 class AvatarEntry {
   const AvatarEntry(this.id, this.name, this.path, this.previewPath);
@@ -116,6 +117,13 @@ class AppStore extends ChangeNotifier {
   }
 
   Future<void> load() async {
+    if (preferences.getInt('phoneThresholdDefaultsVersion') != 1) {
+      final previous = preferences.getInt('inputP90Threshold');
+      if (previous == null || previous == 1600) {
+        await preferences.setInt('inputP90Threshold', TurnGate.defaultP90);
+      }
+      await preferences.setInt('phoneThresholdDefaultsVersion', 1);
+    }
     try {
       final raw = preferences.getString('state.v1');
       if (raw != null) {

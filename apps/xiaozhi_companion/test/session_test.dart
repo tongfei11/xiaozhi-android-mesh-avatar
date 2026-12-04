@@ -334,6 +334,25 @@ void main() {
       await session.suspend();
     },
   );
+  test('waiting for a reply is not mistaken for idle timeout', () async {
+    final session = ConversationSession(
+      codec: FakeCodec(),
+      wakeDetector: FakeWake(),
+      requestMicrophone: () async => true,
+    );
+    addTearDown(session.dispose);
+    await session.connect(profile(), '');
+    session.idleTimeout = Duration.zero;
+    await session.sendText('等待回复');
+    await audio({
+      'type': 'capture',
+      'pcm': Uint8List(1920),
+      'p90': .001,
+      'speech': false,
+    });
+    expect(session.awake, true);
+    await session.suspend();
+  });
   test(
     'idle conversation returns to local wake standby without uploading speech',
     () async {

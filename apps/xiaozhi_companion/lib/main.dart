@@ -135,7 +135,8 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _session.setInputThreshold(
-      widget.store.preferences.getInt('inputP90Threshold') ?? 1600,
+      widget.store.preferences.getInt('inputP90Threshold') ??
+          ConversationSession.defaultInputThreshold,
     );
     _session.setAutoInterrupt(
       widget.store.preferences.getBool('autoInterrupt') ?? false,
