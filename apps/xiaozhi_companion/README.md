@@ -30,7 +30,7 @@ flutter build apk --release --split-per-abi --target-platform android-arm,androi
 
 ## 形象素材与本地数据
 
-干净克隆不包含私有默认角色素材，可在应用内自行导入 `.mavatar` 文件。角色映射与连接设置保存在应用支持目录，卸载应用时会一并清除。
+应用默认内置 `mesh-avatar-studio` 官方示例形象 **Miko (qipao)**（© Yuki Shindo / AITuber OnAir，遵循 [Miko Character Usage Guidelines](https://miko.aituberonair.com/#terms)，本项目与 AITuber OnAir 无官方关联）。你也可以在应用内自由导入自定义 `.mavatar` 文件。角色映射与连接设置保存在应用支持目录，卸载应用时会一并清除。
 
 ## 许可证
 

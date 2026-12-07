@@ -12,7 +12,14 @@ shinshin86/mesh-avatar-studio, packages/runtime, mesh-avatar 0.9.0
 Baseline: fb823c0
 https://github.com/shinshin86/mesh-avatar-studio
 MIT License; full notice at assets/viewer/mesh-avatar-LICENSE.txt.
-No upstream sample character artwork is included.
+
+Default sample character:
+Miko (qipao) from shinshin86/mesh-avatar-studio
+© Yuki Shindo (AITuber OnAir)
+Miko is the official character of AITuber OnAir. Used as an integral part of
+this application under the Miko Character Usage Guidelines
+(https://miko.aituberonair.com/#terms). This project is not officially
+affiliated with AITuber OnAir.
 
 Voice classification:
 gkonovalov/android-vad, WebRTC module 2.0.10 (Gradle dependency)
