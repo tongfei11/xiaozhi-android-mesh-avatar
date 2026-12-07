@@ -20,7 +20,7 @@ class OfficialService {
     'Client-Id': profile.clientId,
     'Activation-Version': '1',
     'Accept-Language': 'zh-CN',
-    'User-Agent': 'xiaozhi-android-client/0.1.0',
+    'User-Agent': 'xiaozhi-android-client/0.1.1',
     'Content-Type': 'application/json',
   };
   Future<BindingResult> query(AgentProfile p) async {
@@ -42,7 +42,7 @@ class OfficialService {
             'uuid': p.clientId,
             'application': {
               'name': 'xiaozhi-android-client',
-              'version': '0.1.0',
+              'version': '0.1.1',
             },
             'board': {
               'type': 'xiaozhi-android-client',

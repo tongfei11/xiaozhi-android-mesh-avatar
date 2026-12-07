@@ -1,9 +1,15 @@
-# xiaozhi-android-mesh-avatar
+<p align="center">
+  <img src="assets/icon.png" alt="小智绘声" width="96" />
+</p>
 
-Android 7.0（API 24）及以上的小智沉浸式 Mesh 形象对话客户端（Flutter）。
+<h1 align="center">小智绘声</h1>
 
 <p align="center">
-  <img src="assets/demo.gif" alt="xiaozhi-android-mesh-avatar 演示" width="320" />
+  <code>xiaozhi-android-mesh-avatar</code> · Android 7.0（API 24）及以上的小智沉浸式 Mesh 形象对话客户端（Flutter）
+</p>
+
+<p align="center">
+  <img src="assets/demo.gif" alt="小智绘声 演示" width="320" />
 </p>
 
 ## 主要特性

@@ -1,4 +1,4 @@
-# xiaozhi-android-mesh-avatar (小智伴侣 · 0024)
+# xiaozhi-android-mesh-avatar (小智绘声 · 0025)
 
 Android 7.0（API 24）及以上的 Flutter 客户端，参考 `TOM88812/xiaozhi-android-client` 的连接与 Opus 处理方式，提供沉浸式 Mesh 形象语音与文字对话体验。
 

@@ -410,7 +410,7 @@ class _ConfigScreenState extends State<ConfigScreen> {
                         ),
                       ],
                     ),
-                  const Text('设备类型：xiaozhi-android-client；应用版本：0.1.0'),
+                  const Text('设备类型：xiaozhi-android-client；应用版本：0.1.1'),
                 ],
               ],
               const SizedBox(height: 12),

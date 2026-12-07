@@ -51,7 +51,7 @@ class _CompanionAppState extends State<CompanionApp> {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: '小智伴侣',
+    title: '小智绘声',
     navigatorObservers: [avatarRouteObserver],
     locale: const Locale('zh', 'CN'),
     supportedLocales: const [Locale('zh', 'CN'), Locale('en', 'US')],
