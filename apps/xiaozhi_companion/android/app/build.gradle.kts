@@ -15,7 +15,9 @@ android {
     }
 
     defaultConfig {
-        ndk { abiFilters.clear(); abiFilters += setOf("armeabi-v7a", "arm64-v8a") }
+        if (!project.hasProperty("split-per-abi") || project.property("split-per-abi").toString() != "true") {
+            ndk { abiFilters.clear(); abiFilters += setOf("armeabi-v7a", "arm64-v8a") }
+        }
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "io.tung.xiaozhi_companion"
         // You can update the following values to match your application needs.

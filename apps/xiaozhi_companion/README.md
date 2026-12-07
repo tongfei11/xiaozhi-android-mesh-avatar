@@ -1,107 +1,37 @@
-# 小智伴侣 · 0013
+# xiaozhi-android-mesh-avatar (小智伴侣 · 0024)
 
-Android 7.0（API 24）及以上的 Flutter 客户端。以已确认的 HTML 原型为交互基线，参考 TOM88812/xiaozhi-android-client 的连接与 Opus 处理方式；移除 Dify 等无关服务入口。
+Android 7.0（API 24）及以上的 Flutter 客户端，参考 `TOM88812/xiaozhi-android-client` 的连接与 Opus 处理方式，提供沉浸式 Mesh 形象语音与文字对话体验。
 
-## 已实现
+## 功能概览
 
-- 多智能体：官方 / 自定义服务，分别绑定形象；记住最近使用的智能体，已保存配置直接进入人物页。
-- 官方设备配对：请求真实 OTA 服务返回的配对码，在 xiaozhi.me 控制台添加设备，检查激活后获取 WebSocket 配置；没有伪造绑定成功状态。
-- 自定义连接：ws/wss 地址、设备 MAC 和可选 Token，服务端 hello 完成后才进入已连接状态。
-- 形象库：通过 Android 系统文件选择器导入一个或多个 `.mavatar`，本地预览卡片，删除保护和持久绑定。
-- 离线人物渲染：内置 mesh-avatar runtime，透明角色叠在应用背景上；无需 CDN 或本地 Studio 运行。
-- 沉浸对话：轻触显示设置、麦克风和键盘图标，四秒收起；系统键盘对应全屏半透明输入层。
-- Opus 16kHz / 单声道 / 60ms 上行，按服务端 hello 支持 8/12/16/24/48kHz 单声道下行。
-- AudioRecord VOICE_COMMUNICATION，平台 AEC / NS；WebRTC VAD、900ms 预录、P90 1600 连续三帧/180ms 起句确认、1200 续句、900ms 静音收尾。
-- 语音打断发送 abort 并清空播放；旧音频和旧播放响度事件不会继续驱动嘴型。嘴型依据 AudioTrack 播放进度的 PCM 响度，不用随机音量。
-- 后台、音频焦点被抢、切换配置时停止录音/播放。麦克风权限拒绝或音频初始化失败，仍可文字对话。
-- Token 由 Android Keystore 支持的安全存储保管；只申请网络、录音和修改音频设置权限，没有全盘文件访问权限。
+- **多智能体与连接**：支持官方设备配对（OTA 配对码激活）与自建 OTA / WebSocket 服务，保存前校验服务端 `hello` 握手。
+- **形象库与离线渲染**：通过 Android 系统文件选择器导入 `.mavatar` 形象包，内置 mesh-avatar 运行时离线渲染，按设备性能分级并控制待机/说话帧率。
+- **离线唤醒与语音交互**：内置 sherpa-onnx 中文 int8 离线唤醒词（“你好小智”）；Opus 16kHz / 单声道 / 60ms 上行与多采样率下行；AudioRecord `VOICE_COMMUNICATION`（平台 AEC / NS）与 WebRTC VAD。
+- **嘴型与字幕同步**：嘴型由 AudioTrack 实际播放 PCM 响度驱动；底部两行字幕按实际播放进度分页展示。
+- **安全存储**：Token 使用 Android Keystore 支持的安全存储，仅申请网络、录音与音频设置权限。
 
-## 构建与验证
-
-本机已在项目 `.local/flutter`、`.local/android-sdk` 安装工具链，未安装 Android Studio 或额外浏览器。
+## 构建与测试
 
 ```bash
-# 从仓库根目录执行；FLUTTER_BIN / ANDROID_HOME 可指向已有工具链
-./scripts/check-android.sh
+# 运行分析与测试
+flutter pub get
+flutter analyze
+flutter test
 
-# 使用已有 Chrome 检查离线形象页（需要本机 seed 或传入形象包）
-node scripts/check-android-avatar.cjs /absolute/path/to/character.mavatar
+# 构建 arm64-v8a 与 armeabi-v7a 分包 APK
+flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64
 ```
 
-默认构建输出：`build/app/outputs/flutter-apk/app-release.apk`，仅包含 ARM64。当前使用 Flutter 3.50.1 / Dart 3.14.0、JDK 21、compile/target SDK 36、NDK 28.2；依赖由 pubspec.lock 锁定。
+构建产物位于 `build/app/outputs/flutter-apk/`：
+- `app-arm64-v8a-release.apk`
+- `app-armeabi-v7a-release.apk`
 
-上游 Opus Android 插件声明 API 19 / compile SDK 33，与当前 NDK 和 AndroidX 不兼容。项目的 `android/build.gradle.kts` 仅对该插件在 finalizeDsl 阶段对齐 min SDK 24 和 compile SDK 36，不修改全局 pub 缓存。file_picker 10.3 仍有 Flutter 的旧 Kotlin 插件提示；当前编译已兼容，后续升级 Flutter 时需复核。
+说明：上游 `opus_flutter_android` 插件声明较低 SDK 版本，`android/build.gradle.kts` 仅在 `finalizeDsl` 阶段对齐 minSdk 24 / compileSdk 36，不修改全局 pub 缓存。
 
-## 形象素材
+## 形象素材与本地数据
 
-粉发角色耳环修正版作为本机私有 seed 放在 `assets/seed/default.mavatar`，首次运行自动导入形象库。此文件 Git 忽略；干净克隆不包含角色素材，可以在应用内自行导入。seed 不存在时也应能启动并进入配置。
+干净克隆不包含私有默认角色素材，可在应用内自行导入 `.mavatar` 文件。角色映射与连接设置保存在应用支持目录，卸载应用时会一并清除。
 
-角色映射和连接设置保存在应用支持目录；导入后不依赖原始文件选择器授权。卸载应用会移除这些本地资料；当前没有聊天记录云同步。
+## 许可证
 
-## 验证边界
-
-Flutter analyze、协议/持久化/VAD/打断/生命周期/布局自动测试，以及离线 WebGL viewer 检查用于开发验证。配置页覆盖 320×320、480×480、390×844、1024×768；viewer 覆盖方屏、手机和平板。
-
-本轮未接入用户真实服务端，没有 Android 设备实测。设备面板接口报 `HTTP request failed`，不能据此断言麦克风、回声消除、系统输入法遮挡、实际画面性能和扬声器打断在目标设备已经通过。
-
-官方服务对 Android 自定义设备身份的实时接受策略尚未实测；若配置服务拒绝，会明确显示失败。AEC 如果硬件/系统未提供，客户端会提示并暂停播放期间的自动语音打断，保留点击打断；不会假装回声消除可用。电视人声等持续背景语音仍可能触发 VAD，需按目标设备实测调节。
-
-第三方来源与许可证见 NOTICE 和 LICENSE。没有发布 Release、签名发行或推送远程 Git。
-
-## 0004 修正：唤醒门控和形象加载
-
-默认唤醒词“你好小智”，使用随包附带的 sherpa-onnx 中文 int8 离线模型，在独立 isolate 中检测。进入人物页后仅在本地等待唤醒；未唤醒的音频不发送给小智服务端。唤醒后 VAD 才划分对话起止，保留 AEC 与持续语音打断；30 秒无对话活动后回到待唤醒。也可点屏幕底部提示手动唤醒。系统麦克风指示灯在本地等待唤醒时仍会亮。
-
-0003 的形象测试遗漏 App 的 CSP 安全策略，未发现 Blob JSON 被 connect-src 拦截；现已允许本地 Blob，并让回归测试直接读取 App 的实际 CSP。形象失败会显示具体错误，便于定位设备 WebGL 问题。说话时仍由 AudioTrack 实际播放响度驱动嘴型，打断立即清零。
-
-离线模型已在本机对合成“你好小智”语音、静音以及官方模型的参考语音执行实际推理，不能代替真实设备上的远场识别率验收。模型约 4.8MB；新增多 ABI 原生推理库使通用 debug APK 较大。新版本覆盖安装保留配置。
-
-
-## 0005 当前音频行为
-
-人物页点击“声音设置”可调整系统媒体音量和收音 P90 门槛。实体音量键控制同一媒体音量。默认开句1600，连续3个60ms帧才开始；继续门槛1200，静音900ms提交；底噪更高时门槛自适应上调。从0006起声音设置暂停检测，显示最近 P90 及实际生效的门槛。历史段落中的120ms/700ms、260ms、2000/1400等旧参数由本段取代。
-
-空闲断线后安静待唤醒，下一次唤醒或文字发送恢复连接，不循环重试。真正的对话中断线仍可见。具体实现与设备验证边界见 docs/android-0005-fix.md。
-
-0005交付按架构拆分的Release优化构建（flutter build apk --release --split-per-abi）。ARM64约58.9MB、ARM32约48.2MB、x86_64约64.2MB；仍用本机原调试签名保持覆盖安装兼容，不是商店签名发行。Gradle固定使用pubspec的versionCode，避免切换拆分包后产生ABI版本号偏移。
-
-
-## 0006 当前行为
-
-主动断开和正常关闭不再显示“连接中断”，异常对话断线仍提示。内置粉发角色自动迁移到耳环修正版，不需重新绑定或导入；自定义素材不覆盖。人物待机动作保留，待机20fps/说话30fps；非人物页暂停检测，安静时暂停唤醒推理。声音设置中的P90为最近采样值。
-
-从本版起只构建ARM64：脚本默认Release+android-arm64，Gradle也只打包arm64-v8a。本版未做真实电量消耗对比测试。详细原因、迁移与验证见 docs/android-0006-fix.md。
-
-
-## 0007 人物页字幕
-
-底部半透明白色字幕区固定两行高度：灰色提示、蓝色“我”、绿色“小智”。本地VAD确认开句即显示“正在聆听…”，提交后显示“正在识别…”，收到服务端STT后显示用户原话；小智使用TTS sentence_start的当前句。长句最多两行省略，不额外运行客户端语音识别。
-
-四个常用按钮在右侧竖排，轻触人物显示，4秒收起。字幕在连续收音或实际播放期间保持可见，停止说话5秒后淡出；新提示或新句子会再次显示。轻触人物恢复字幕和控制按钮；字幕中的待唤醒提示仍可点击唤醒。音频响度更新不延长字幕停留时间。31项自动测试通过，包括三色区分、方屏两行布局、5秒隐藏、持续说话不隐藏、手动恢复及真实协议事件驱动。
-
-## 0008 连接认证错误
-
-识别服务端 hello 前的纯文本「认证失败」，直接提示核对 Token 和设备 MAC；保留握手错误原因，避免统一错误掩盖服务端认证拒绝。未填写 Token 时仍不发送 Authorization，不擅自使用默认凭证。
-
-## 0009 保存前验证连接
-
-添加和修改智能体时，先验证地址、MAC、形象，再用本次输入的身份和 Token 建立连接；收到服务端 hello 后关闭验证连接并保存。认证失败、超时或离开配置页均不保存此次输入。验证期间禁止重复提交，失败保留输入并显示原因。
-
-## 0010 自建 OTA 与两种后台添加
-
-自定义服务默认填写 OTA，点击「连接」后展示验证码与可复制的 MAC。用户在后台通过验证码或 MAC 手动添加后，点击「检查绑定」获取 WS/Token；保存前仍验证 hello。保存 OTA 与持久设备身份，后续重连刷新连接凭证。旧的直接 WS 配置保留为高级模式。
-
-自建服务已实测 OTA 返回激活信息；没有代用户在后台绑定真实设备，手机端完整绑定及对话仍待验证。
-
-## 0011 OTA 输入提示
-
-移除 OTA 输入框提示中的实际服务器地址，改为通用输入提示。
-
-
-## 0013 播放进度驱动字幕
-
-助手字幕按 AudioTrack 实际播放位置选取当前句，不在网络收到下一句时提前切换。句内按文字和标点权重估算两行分页；音频尚未收全时使用估算语速，收到句子完整音频后按解码采样时长校正。播放停顿时分页停顿，时长校正不向前一页回退；打断清空时间线和助手字幕，旧代次事件不会恢复字幕。
-
-这属于近似跟读，没有逐字时间戳，不保证逐字对齐。复用现有播放事件和解码数据，不新增依赖、模型或素材。声音设置的语音自动打断默认关闭并记住选择；唤醒后通知服务端回应。
-
-应用显示版本、VERSION 文件统一为 0013，对应 Android versionCode 13。
+第三方来源与许可证见 [NOTICE](NOTICE) 和 [LICENSE](LICENSE)。
